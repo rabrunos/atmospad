@@ -12,7 +12,17 @@
     const DB_VERSION = 3;
     const PAD_STORE = "pads";
     const SETTINGS_STORE = "settings";
+    const APP_INFO_URL = "./assets/app-info.json";
     const AUDIO_EXTENSIONS = new Set(["mp3", "wav", "ogg", "m4a", "aac", "flac", "webm"]);
+
+    const DEFAULT_APP_INFO = {
+      name: "AtmosPad",
+      creator: "Rafael Bruno",
+      creatorUrl: "",
+      version: "0.5.0",
+      updatedAt: "2026-05-03",
+      githubUrl: ""
+    };
 
     const DEFAULT_GLOBAL_CONFIG = {
       notation: "sharp",
@@ -277,6 +287,7 @@
         current.paused = true;
         this.clearLoopTimer();
         this.clearFadeTimer();
+        stopProgressTimer();
 
         if (current.nextAudio) {
           current.nextAudio.pause();
@@ -410,6 +421,11 @@
         progressValue: document.getElementById("progressValue"),
         saveCurrentPadConfigButton: document.getElementById("saveCurrentPadConfigButton"),
         saveAllPadsConfigButton: document.getElementById("saveAllPadsConfigButton"),
+        appCreator: document.getElementById("appCreator"),
+        appVersion: document.getElementById("appVersion"),
+        appUpdatedAt: document.getElementById("appUpdatedAt"),
+        appGithubRow: document.getElementById("appGithubRow"),
+        appGithub: document.getElementById("appGithub"),
         statusLine: document.getElementById("statusLine"),
         zipInput: document.getElementById("zipInput"),
         folderInput: document.getElementById("folderInput"),
@@ -461,6 +477,44 @@
       if (text) {
         setStatus.timeoutId = window.setTimeout(() => dom.toast.classList.remove("show"), 4200);
       }
+    }
+
+    function createExternalLink(text, url) {
+      const link = document.createElement("a");
+      link.href = url;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.textContent = text;
+      return link;
+    }
+
+    function setTextOrLink(container, text, url) {
+      container.replaceChildren(url ? createExternalLink(text, url) : document.createTextNode(text));
+    }
+
+    async function loadAppInfo() {
+      try {
+        const response = await fetch(APP_INFO_URL, { cache: "no-cache" });
+        if (!response.ok) throw new Error("app-info indisponível");
+        const info = await response.json();
+        return { ...DEFAULT_APP_INFO, ...info };
+      } catch (error) {
+        console.warn(error);
+        return { ...DEFAULT_APP_INFO };
+      }
+    }
+
+    function renderAppInfo(info = DEFAULT_APP_INFO) {
+      const creator = info.creator || DEFAULT_APP_INFO.creator;
+      const version = info.version || DEFAULT_APP_INFO.version;
+      const updatedAt = info.updatedAt || DEFAULT_APP_INFO.updatedAt;
+      const githubUrl = info.githubUrl || "";
+
+      setTextOrLink(dom.appCreator, creator, info.creatorUrl || "");
+      dom.appVersion.textContent = version;
+      dom.appUpdatedAt.textContent = updatedAt;
+      dom.appGithubRow.classList.toggle("hidden", !githubUrl);
+      setTextOrLink(dom.appGithub, "AtmosPad", githubUrl);
     }
 
     function openDatabase() {
@@ -666,10 +720,13 @@
     }
 
     async function requestWakeLock() {
-      if (!state.keepScreenAwake || !("wakeLock" in navigator)) return;
+      if (wakeLock || !state.keepScreenAwake || !("wakeLock" in navigator)) return;
 
       try {
         wakeLock = await navigator.wakeLock.request("screen");
+        wakeLock.addEventListener("release", () => {
+          wakeLock = null;
+        }, { once: true });
       } catch {
         wakeLock = null;
       }
@@ -794,7 +851,17 @@
       }
 
       const manifestText = (await manifestEntry.text()).replace(/^\uFEFF/, "");
-      const manifest = validateManifest(JSON.parse(manifestText));
+      let manifest;
+
+      try {
+        manifest = validateManifest(JSON.parse(manifestText));
+      } catch (error) {
+        if (error instanceof SyntaxError) {
+          throw new Error("pad.json inválido: confira a formatação do JSON.");
+        }
+
+        throw error;
+      }
       const manifestDir = manifestEntry.path.includes("/")
         ? manifestEntry.path.slice(0, manifestEntry.path.lastIndexOf("/") + 1)
         : "";
@@ -1016,14 +1083,16 @@
       const changed = state.activePadId !== padId;
 
       if (changed || options.force) {
-        audioEngine.stopAll();
-        state.activePadId = padId;
-        resetAllVariations();
+        const shouldStopAudio = state.stopOnThemeChange || options.stopAudio || options.force;
 
-        if (state.stopOnThemeChange || options.stopAudio || options.force) {
+        if (shouldStopAudio) {
+          audioEngine.stopAll();
           state.playingNoteId = null;
           state.selectedNoteId = null;
         }
+
+        state.activePadId = padId;
+        resetAllVariations();
 
         applyPadConfig(getActivePad()?.config || DEFAULT_PAD_CONFIG);
       }
@@ -1051,7 +1120,7 @@
     }
 
     function createNoteElement(note) {
-      const button = document.createElement("button");
+      const button = document.createElement("div");
       const position = notePosition(note.id);
       const edgeClasses = [
         position.row === 1 ? "edge-top" : "",
@@ -1060,8 +1129,9 @@
         position.col === 1 ? "edge-left" : ""
       ].filter(Boolean).join(" ");
 
-      button.type = "button";
       button.className = `note disabled ${edgeClasses}`;
+      button.setAttribute("role", "button");
+      button.setAttribute("tabindex", "0");
       button.dataset.noteId = note.id;
       button.style.gridColumn = String(position.col);
       button.style.gridRow = String(position.row);
@@ -1104,7 +1174,7 @@
 
       const hasVariations = Boolean(getActivePad() && getNoteVariations(note.id).length);
       const isSelected = state.selectedNoteId === note.id;
-      const isPlaying = state.playingNoteId === note.id;
+      const isPlaying = state.playingNoteId === note.id && !audioEngine.current?.paused;
       const { variationIndex, variationName } = getVariationData(note.id);
       const bounceClass = isSelected && bounceType === BOUNCE_VARIATION
         ? bouncePulse ? " variation-bounce-a" : " variation-bounce-b"
@@ -1112,6 +1182,10 @@
       const colorClass = hasVariations ? ` var-color-${((variationIndex || 1) - 1) % 20 + 1}` : "";
 
       ref.root.className = `note ${ref.edgeClasses}${colorClass}${hasVariations ? "" : " disabled"}${isSelected ? " selected" : ""}${isPlaying ? " playing" : ""}${bounceClass}`;
+      ref.root.setAttribute("aria-disabled", String(!hasVariations));
+      ref.root.setAttribute("aria-pressed", String(isPlaying && !audioEngine.current?.paused));
+      ref.root.setAttribute("aria-label", `${noteLabel(note)}${variationName ? `, ${variationName}` : ""}`);
+      ref.root.setAttribute("tabindex", hasVariations ? "0" : "-1");
       ref.number.textContent = hasVariations ? variationIndex : "";
       ref.label.textContent = noteLabel(note);
       ref.name.textContent = hasVariations ? variationName : "";
@@ -1120,7 +1194,7 @@
 
     function render() {
       renderFrame = 0;
-      dom.body.classList.toggle("is-playing", Boolean(state.playingNoteId));
+      dom.body.classList.toggle("is-playing", Boolean(state.playingNoteId && !audioEngine.current?.paused));
       for (const note of notes) renderNote(note);
     }
 
@@ -1173,9 +1247,16 @@
 
       if (!getVariation(noteId)) resetNoteVariation(noteId);
 
+      const didPlay = await audioEngine.play(noteId, getVariation(noteId));
+      if (!didPlay) {
+        state.playingNoteId = null;
+        state.selectedNoteId = null;
+        requestRender();
+        return;
+      }
+
       state.playingNoteId = noteId;
       state.selectedNoteId = noteId;
-      await audioEngine.play(noteId, getVariation(noteId));
       requestWakeLock();
       requestRender();
     }
@@ -1192,10 +1273,17 @@
       if (nextPos < 0) nextPos = indexes.length - 1;
       if (nextPos >= indexes.length) nextPos = 0;
 
+      const previousVariation = state.variationByNote[activeNoteId];
       state.variationByNote[activeNoteId] = indexes[nextPos];
+      const didPlay = await audioEngine.play(activeNoteId, getVariation(activeNoteId));
+      if (!didPlay) {
+        state.variationByNote[activeNoteId] = previousVariation;
+        requestRender();
+        return;
+      }
+
       state.playingNoteId = activeNoteId;
       state.selectedNoteId = activeNoteId;
-      await audioEngine.play(activeNoteId, getVariation(activeNoteId));
       triggerBounce(BOUNCE_VARIATION);
       requestWakeLock();
       requestRender();
@@ -1287,6 +1375,14 @@
         if (gesture?.longPressTimer) window.clearTimeout(gesture.longPressTimer);
         state.gestures.delete(event.pointerId);
       }, { passive: true });
+
+      dom.padGrid.addEventListener("keydown", event => {
+        const noteId = event.target.closest(".note")?.dataset.noteId;
+        if (!noteId || !["Enter", " "].includes(event.key)) return;
+
+        event.preventDefault();
+        toggleNote(noteId);
+      });
 
       dom.themeButton.addEventListener("click", event => {
         event.stopPropagation();
@@ -1541,7 +1637,9 @@
       bindEvents();
       applyPadConfig(DEFAULT_PAD_CONFIG);
       applyGlobalConfig(DEFAULT_GLOBAL_CONFIG);
+      renderAppInfo(DEFAULT_APP_INFO);
       renderThemeMenu();
+      loadAppInfo().then(renderAppInfo);
 
       try {
         db = await openDatabase();
