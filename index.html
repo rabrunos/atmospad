@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>AtmosPad</title>
+  <link rel="icon" href="./assets/icon.svg" type="image/svg+xml" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <meta name="theme-color" content="#080914" />
+
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+
+<body>
+  <main class="app">
+    <header class="header">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"><img src="./assets/icon.svg" alt="" /></span>
+        <span class="brand-text">AtmosPad</span>
+      </div>
+
+      <div class="theme-picker" id="themePicker">
+        <button class="theme-button" id="themeButton" type="button">Nenhum pad</button>
+        <div class="menu theme-menu" id="themeMenu"></div>
+      </div>
+
+      <button class="icon-button" id="fullscreenButton" type="button" aria-label="Tela cheia">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M8 3H5a2 2 0 0 0-2 2v3"></path>
+          <path d="M16 3h3a2 2 0 0 1 2 2v3"></path>
+          <path d="M8 21H5a2 2 0 0 1-2-2v-3"></path>
+          <path d="M16 21h3a2 2 0 0 0 2-2v-3"></path>
+        </svg>
+      </button>
+
+      <div class="settings" id="settings">
+        <button class="icon-button" id="settingsButton" type="button" aria-label="Configurações">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z"></path>
+            <path d="M19.43 12.98c.04-.32.07-.65.07-.98s-.02-.66-.07-.98l2.11-1.65a.5.5 0 0 0 .12-.64l-2-3.46a.5.5 0 0 0-.6-.22l-2.49 1a7.28 7.28 0 0 0-1.7-.98L14.5 2.42A.5.5 0 0 0 14 2h-4a.5.5 0 0 0-.5.42L9.13 5.07c-.61.24-1.18.56-1.7.98l-2.49-1a.5.5 0 0 0-.6.22l-2 3.46a.5.5 0 0 0 .12.64l2.11 1.65c-.04.32-.07.65-.07.98s.02.66.07.98l-2.11 1.65a.5.5 0 0 0-.12.64l2 3.46a.5.5 0 0 0 .6.22l2.49-1c.52.42 1.09.74 1.7.98l.37 2.65a.5.5 0 0 0 .5.42h4a.5.5 0 0 0 .5-.42l.37-2.65c.61-.24 1.18-.56 1.7-.98l2.49 1a.5.5 0 0 0 .6-.22l2-3.46a.5.5 0 0 0-.12-.64l-2.11-1.65Z"></path>
+          </svg>
+        </button>
+
+        <div class="menu settings-menu" id="settingsMenu">
+          <div class="setting">
+            <div class="setting-label">Globais</div>
+            <button class="notation-toggle" id="notationToggle" type="button" aria-label="Alternar sustenido e bemol">
+              <span class="notation-option active" id="sharpOption">♯</span>
+              <span class="notation-option" id="flatOption">♭</span>
+            </button>
+            <div class="switch-row">
+              <span>Mostrar volume</span>
+              <button class="switch active" id="showVolumeControl" type="button" aria-label="Mostrar volume">
+                <span class="switch-knob"></span>
+              </button>
+            </div>
+            <div class="switch-row">
+              <span>Mostrar barra de progresso</span>
+              <button class="switch" id="showProgressControl" type="button" aria-label="Mostrar barra de progresso">
+                <span class="switch-knob"></span>
+              </button>
+            </div>
+            <div class="switch-row">
+              <span>Manter tela acesa</span>
+              <button class="switch active" id="keepScreenAwake" type="button" aria-label="Manter tela acesa">
+                <span class="switch-knob"></span>
+              </button>
+            </div>
+          </div>
+
+          <div class="setting">
+            <div class="setting-label">Pad atual</div>
+            <div class="switch-row">
+              <span>Parar nota atual ao trocar pad</span>
+              <button class="switch active" id="stopOnThemeChange" type="button" aria-label="Parar nota atual ao trocar pad">
+                <span class="switch-knob"></span>
+              </button>
+            </div>
+            <div class="switch-row">
+              <span>Resetar variação da nota anterior</span>
+              <button class="switch" id="resetVariationOnLeave" type="button" aria-label="Resetar variação da nota anterior">
+                <span class="switch-knob"></span>
+              </button>
+            </div>
+          </div>
+
+          <div class="setting">
+            <div class="setting-label">Loop</div>
+            <div class="range-row">
+              <div class="range-head">
+                <span>Fade do loop</span>
+                <span class="range-value" id="loopFadeValue">0s</span>
+              </div>
+              <input class="range-input" id="loopFadeSeconds" type="range" min="0" max="30" step="0.5" value="0" />
+            </div>
+          </div>
+
+          <div class="setting">
+            <div class="setting-label">Salvar configuração do pad</div>
+            <div class="import-actions">
+              <button class="menu-button primary" id="saveCurrentPadConfigButton" type="button">Salvar no pad atual</button>
+              <button class="menu-button secondary" id="saveAllPadsConfigButton" type="button">Salvar em todos</button>
+            </div>
+            <div class="status-line" id="statusLine"></div>
+          </div>
+        </div>
+      </div>
+
+      <input id="zipInput" type="file" accept=".zip,application/zip" hidden />
+      <input id="folderInput" type="file" webkitdirectory directory multiple hidden />
+    </header>
+
+    <section class="top-controls" id="topControls">
+      <div class="volume-control" id="volumeStrip">
+        <div class="volume-track">
+          <div class="volume-fill"></div>
+          <div class="volume-icon-slider" aria-hidden="true">
+            <span class="volume-icon volume-normal">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M11 5 6 9H3v6h3l5 4V5Z"></path>
+                <path d="M15 8a5.5 5.5 0 0 1 0 8"></path>
+                <path d="M18 6.2a8 8 0 0 1 0 11.6"></path>
+              </svg>
+            </span>
+            <span class="volume-icon volume-muted">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M11 5 6 9H3v6h3l5 4V5Z"></path>
+                <path d="m16 9 5 6"></path>
+                <path d="m21 9-5 6"></path>
+              </svg>
+            </span>
+          </div>
+        </div>
+        <input class="volume-input" id="volumeSlider" type="range" min="0" max="100" step="1" value="100" aria-label="Volume" />
+      </div>
+
+      <div class="control-strip hidden" id="progressStrip">
+        <span class="control-label">Pad</span>
+        <input class="control-range" id="progressSlider" type="range" min="0" max="1000" step="1" value="0" disabled />
+        <span class="control-value" id="progressValue">0:00 / 0:00</span>
+      </div>
+    </section>
+
+    <section class="pad-grid" id="padGrid" aria-label="Pads de notas"></section>
+  </main>
+
+  <div class="toast" id="toast"></div>
+
+  <script src="./app.js" defer></script>
+</body>
+</html>

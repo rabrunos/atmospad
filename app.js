@@ -1,0 +1,1560 @@
+    "use strict";
+
+    const GRID_COLUMNS = 3;
+    const GRID_ROWS = 4;
+    const SWIPE_TOTAL_DISTANCE = 46;
+    const SWIPE_MIN_HORIZONTAL = 10;
+    const SWIPE_COOLDOWN_MS = 180;
+    const TAP_DISTANCE = 14;
+    const LONG_PRESS_MS = 650;
+    const BOUNCE_VARIATION = "variation";
+    const DB_NAME = "continuous-pad-library";
+    const DB_VERSION = 3;
+    const PAD_STORE = "pads";
+    const SETTINGS_STORE = "settings";
+    const AUDIO_EXTENSIONS = new Set(["mp3", "wav", "ogg", "m4a", "aac", "flac", "webm"]);
+
+    const DEFAULT_GLOBAL_CONFIG = {
+      notation: "sharp",
+      volume: 1,
+      showVolumeControl: true,
+      showProgressControl: false,
+      keepScreenAwake: true
+    };
+
+    const DEFAULT_PAD_CONFIG = {
+      stopOnThemeChange: true,
+      resetVariationOnLeave: false,
+      loopFadeSeconds: 0
+    };
+
+    const notes = [
+      { id: "A", sharp: "A", flat: "A" },
+      { id: "A#", sharp: "A♯", flat: "B♭" },
+      { id: "B", sharp: "B", flat: "B" },
+      { id: "C", sharp: "C", flat: "C" },
+      { id: "C#", sharp: "C♯", flat: "D♭" },
+      { id: "D", sharp: "D", flat: "D" },
+      { id: "D#", sharp: "D♯", flat: "E♭" },
+      { id: "E", sharp: "E", flat: "E" },
+      { id: "F", sharp: "F", flat: "F" },
+      { id: "F#", sharp: "F♯", flat: "G♭" },
+      { id: "G", sharp: "G", flat: "G" },
+      { id: "G#", sharp: "G♯", flat: "A♭" }
+    ];
+
+    const NOTE_ALIASES = new Map([
+      ["a", "A"], ["la", "A"], ["lá", "A"],
+      ["a#", "A#"], ["a♯", "A#"], ["la#", "A#"], ["lá#", "A#"], ["la♯", "A#"], ["lá♯", "A#"], ["bb", "A#"], ["b♭", "A#"], ["sib", "A#"], ["si♭", "A#"],
+      ["b", "B"], ["si", "B"],
+      ["c", "C"], ["do", "C"], ["dó", "C"],
+      ["c#", "C#"], ["c♯", "C#"], ["do#", "C#"], ["dó#", "C#"], ["do♯", "C#"], ["dó♯", "C#"], ["db", "C#"], ["d♭", "C#"], ["reb", "C#"], ["réb", "C#"], ["re♭", "C#"], ["ré♭", "C#"],
+      ["d", "D"], ["re", "D"], ["ré", "D"],
+      ["d#", "D#"], ["d♯", "D#"], ["re#", "D#"], ["ré#", "D#"], ["re♯", "D#"], ["ré♯", "D#"], ["eb", "D#"], ["e♭", "D#"], ["mib", "D#"], ["mi♭", "D#"],
+      ["e", "E"], ["mi", "E"],
+      ["f", "F"], ["fa", "F"], ["fá", "F"],
+      ["f#", "F#"], ["f♯", "F#"], ["fa#", "F#"], ["fá#", "F#"], ["fa♯", "F#"], ["fá♯", "F#"], ["gb", "F#"], ["g♭", "F#"], ["solb", "F#"], ["sol♭", "F#"],
+      ["g", "G"], ["sol", "G"],
+      ["g#", "G#"], ["g♯", "G#"], ["sol#", "G#"], ["sol♯", "G#"], ["ab", "G#"], ["a♭", "G#"], ["lab", "G#"], ["lá♭", "G#"], ["la♭", "G#"]
+    ]);
+
+    const state = {
+      notation: DEFAULT_GLOBAL_CONFIG.notation,
+      activePadId: null,
+      stopOnThemeChange: DEFAULT_PAD_CONFIG.stopOnThemeChange,
+      resetVariationOnLeave: DEFAULT_PAD_CONFIG.resetVariationOnLeave,
+      loopFadeSeconds: DEFAULT_PAD_CONFIG.loopFadeSeconds,
+      volume: DEFAULT_GLOBAL_CONFIG.volume,
+      showVolumeControl: DEFAULT_GLOBAL_CONFIG.showVolumeControl,
+      showProgressControl: DEFAULT_GLOBAL_CONFIG.showProgressControl,
+      keepScreenAwake: DEFAULT_GLOBAL_CONFIG.keepScreenAwake,
+      selectedNoteId: null,
+      playingNoteId: null,
+      variationByNote: Object.fromEntries(notes.map(note => [note.id, 0])),
+      pads: [],
+      gestures: new Map(),
+      lastSwipeAt: 0
+    };
+
+    const dom = {};
+    const noteRefs = new Map();
+
+    let db = null;
+    let wakeLock = null;
+    let renderFrame = 0;
+    let bounceType = null;
+    let bouncePulse = 0;
+    let bounceTimer = 0;
+    let progressTimer = 0;
+    let globalSaveTimer = 0;
+    let zipLoadPromise = null;
+    let isSeekingProgress = false;
+
+    const audioEngine = {
+      current: null,
+
+      async play(noteId, variationIndex) {
+        const audioFile = getAudioFile(noteId, variationIndex);
+        if (!audioFile?.blob) return false;
+
+        this.stopAll();
+
+        const url = URL.createObjectURL(audioFile.blob);
+        const fadeSeconds = this.normalizeFade(state.loopFadeSeconds);
+        const token = Symbol("audio-loop");
+        const primary = this.createAudio(url, state.volume);
+
+        this.current = {
+          token,
+          noteId,
+          variationIndex,
+          url,
+          activeAudio: primary,
+          nextAudio: null,
+          loopTimer: 0,
+          fadeTimer: 0,
+          fadeSeconds,
+          isCrossfading: false,
+          paused: false,
+          stopping: false
+        };
+
+        try {
+          primary.loop = fadeSeconds <= 0;
+          await primary.play();
+
+          if (fadeSeconds > 0) {
+            this.scheduleLoop();
+          }
+
+          startProgressTimer();
+          return true;
+        } catch {
+          URL.revokeObjectURL(url);
+          this.current = null;
+          setStatus("O navegador bloqueou o áudio. Toque novamente no pad.");
+          return false;
+        }
+      },
+
+      createAudio(url, volume) {
+        const audio = new Audio(url);
+        audio.preload = "auto";
+        audio.loop = false;
+        audio.volume = clamp(Number(volume) || 0, 0, 1);
+        return audio;
+      },
+
+      normalizeFade(value) {
+        return clamp(Number(value) || 0, 0, 30);
+      },
+
+      setVolume(volume) {
+        state.volume = clamp(Number(volume) || 0, 0, 1);
+
+        const current = this.current;
+        if (!current || current.isCrossfading) return;
+
+        current.activeAudio.volume = state.volume;
+      },
+
+      setLoopFade(seconds) {
+        state.loopFadeSeconds = this.normalizeFade(seconds);
+
+        const current = this.current;
+        if (!current) return;
+
+        current.fadeSeconds = state.loopFadeSeconds;
+        this.clearLoopTimer();
+        this.clearFadeTimer();
+
+        if (current.nextAudio) {
+          current.nextAudio.pause();
+          current.nextAudio.src = "";
+          current.nextAudio = null;
+        }
+
+        current.isCrossfading = false;
+        current.activeAudio.loop = current.fadeSeconds <= 0;
+        current.activeAudio.volume = state.volume;
+
+        if (!current.paused && current.fadeSeconds > 0) {
+          this.scheduleLoop();
+        }
+      },
+
+      scheduleLoop() {
+        const current = this.current;
+        if (!current || current.stopping || current.paused || current.isCrossfading || current.fadeSeconds <= 0) return;
+
+        this.clearLoopTimer();
+
+        const audio = current.activeAudio;
+
+        const schedule = () => {
+          if (!this.current || this.current.token !== current.token) return;
+
+          const duration = audio.duration;
+
+          if (!Number.isFinite(duration) || duration <= 0) {
+            current.loopTimer = window.setTimeout(() => this.scheduleLoop(), 500);
+            return;
+          }
+
+          const fadeSeconds = Math.min(current.fadeSeconds, Math.max(0.25, duration / 2));
+          const secondsUntilFade = duration - audio.currentTime - fadeSeconds;
+          const delayMs = Math.max(0, (secondsUntilFade * 1000) - 80);
+
+          current.loopTimer = window.setTimeout(() => this.startCrossfade(current.token, fadeSeconds), delayMs);
+        };
+
+        if (Number.isFinite(audio.duration) && audio.duration > 0) {
+          schedule();
+        } else {
+          audio.addEventListener("loadedmetadata", schedule, { once: true });
+          current.loopTimer = window.setTimeout(schedule, 700);
+        }
+      },
+
+      async startCrossfade(token, fadeSeconds) {
+        const current = this.current;
+        if (!current || current.token !== token || current.stopping || current.paused || current.isCrossfading) return;
+
+        current.isCrossfading = true;
+        this.clearLoopTimer();
+
+        const fromAudio = current.activeAudio;
+        const toAudio = this.createAudio(current.url, 0);
+        toAudio.currentTime = 0;
+        current.nextAudio = toAudio;
+
+        try {
+          await toAudio.play();
+        } catch {
+          current.isCrossfading = false;
+          current.nextAudio = null;
+          fromAudio.loop = true;
+          fromAudio.volume = state.volume;
+          return;
+        }
+
+        const start = performance.now();
+        const durationMs = fadeSeconds * 1000;
+        const tickMs = 50;
+
+        current.fadeTimer = window.setInterval(() => {
+          const active = this.current;
+          if (!active || active.token !== token || active.stopping || active.paused) return;
+
+          const progress = clamp((performance.now() - start) / durationMs, 0, 1);
+          const master = state.volume;
+
+          fromAudio.volume = (1 - progress) * master;
+          toAudio.volume = progress * master;
+
+          if (progress < 1) return;
+
+          this.clearFadeTimer();
+          fromAudio.pause();
+          fromAudio.src = "";
+
+          active.activeAudio = toAudio;
+          active.nextAudio = null;
+          active.isCrossfading = false;
+          active.activeAudio.volume = master;
+          active.activeAudio.loop = active.fadeSeconds <= 0;
+
+          if (active.fadeSeconds > 0) {
+            this.scheduleLoop();
+          }
+        }, tickMs);
+      },
+
+      pause() {
+        const current = this.current;
+        if (!current || current.paused) return;
+
+        current.paused = true;
+        this.clearLoopTimer();
+        this.clearFadeTimer();
+
+        if (current.nextAudio) {
+          current.nextAudio.pause();
+          current.nextAudio.src = "";
+          current.nextAudio = null;
+        }
+
+        current.isCrossfading = false;
+        current.activeAudio.volume = state.volume;
+        current.activeAudio.pause();
+        updateProgressUI();
+      },
+
+      async resume() {
+        const current = this.current;
+        if (!current || !current.paused) return false;
+
+        current.paused = false;
+        current.activeAudio.loop = current.fadeSeconds <= 0;
+        current.activeAudio.volume = state.volume;
+
+        try {
+          await current.activeAudio.play();
+
+          if (current.fadeSeconds > 0) {
+            this.scheduleLoop();
+          }
+
+          startProgressTimer();
+          return true;
+        } catch {
+          setStatus("O navegador bloqueou o áudio. Toque novamente no pad.");
+          return false;
+        }
+      },
+
+      seekByRatio(ratio) {
+        const current = this.current;
+        if (!current?.activeAudio) return;
+
+        const audio = current.activeAudio;
+        if (!Number.isFinite(audio.duration) || audio.duration <= 0) return;
+
+        this.clearLoopTimer();
+        this.clearFadeTimer();
+
+        if (current.nextAudio) {
+          current.nextAudio.pause();
+          current.nextAudio.src = "";
+          current.nextAudio = null;
+        }
+
+        current.isCrossfading = false;
+        audio.loop = current.fadeSeconds <= 0;
+        audio.volume = state.volume;
+        audio.currentTime = clamp(audio.duration * ratio, 0, Math.max(0, audio.duration - 0.05));
+
+        if (!current.paused && current.fadeSeconds > 0) {
+          this.scheduleLoop();
+        }
+
+        updateProgressUI();
+      },
+
+      stop(noteId = null) {
+        if (!this.current) return;
+        if (noteId && this.current.noteId !== noteId) return;
+        this.stopAll();
+      },
+
+      stopAll() {
+        const current = this.current;
+        if (!current) return;
+
+        current.stopping = true;
+        this.clearLoopTimer();
+        this.clearFadeTimer();
+
+        for (const audio of [current.activeAudio, current.nextAudio]) {
+          if (!audio) continue;
+          audio.pause();
+          audio.src = "";
+        }
+
+        URL.revokeObjectURL(current.url);
+        this.current = null;
+        stopProgressTimer();
+        updateProgressUI();
+      },
+
+      clearLoopTimer() {
+        const current = this.current;
+        if (!current?.loopTimer) return;
+        window.clearTimeout(current.loopTimer);
+        current.loopTimer = 0;
+      },
+
+      clearFadeTimer() {
+        const current = this.current;
+        if (!current?.fadeTimer) return;
+        window.clearInterval(current.fadeTimer);
+        current.fadeTimer = 0;
+      }
+    };
+
+    function cacheDom() {
+      Object.assign(dom, {
+        body: document.body,
+        padGrid: document.getElementById("padGrid"),
+        themePicker: document.getElementById("themePicker"),
+        themeButton: document.getElementById("themeButton"),
+        themeMenu: document.getElementById("themeMenu"),
+        settings: document.getElementById("settings"),
+        fullscreenButton: document.getElementById("fullscreenButton"),
+        settingsButton: document.getElementById("settingsButton"),
+        settingsMenu: document.getElementById("settingsMenu"),
+        notationToggle: document.getElementById("notationToggle"),
+        sharpOption: document.getElementById("sharpOption"),
+        flatOption: document.getElementById("flatOption"),
+        stopOnThemeChange: document.getElementById("stopOnThemeChange"),
+        resetVariationOnLeave: document.getElementById("resetVariationOnLeave"),
+        loopFadeSeconds: document.getElementById("loopFadeSeconds"),
+        loopFadeValue: document.getElementById("loopFadeValue"),
+        showVolumeControl: document.getElementById("showVolumeControl"),
+        showProgressControl: document.getElementById("showProgressControl"),
+        keepScreenAwake: document.getElementById("keepScreenAwake"),
+        volumeStrip: document.getElementById("volumeStrip"),
+        volumeSlider: document.getElementById("volumeSlider"),
+        progressStrip: document.getElementById("progressStrip"),
+        progressSlider: document.getElementById("progressSlider"),
+        progressValue: document.getElementById("progressValue"),
+        saveCurrentPadConfigButton: document.getElementById("saveCurrentPadConfigButton"),
+        saveAllPadsConfigButton: document.getElementById("saveAllPadsConfigButton"),
+        statusLine: document.getElementById("statusLine"),
+        zipInput: document.getElementById("zipInput"),
+        folderInput: document.getElementById("folderInput"),
+        toast: document.getElementById("toast")
+      });
+    }
+
+    function clamp(value, min, max) {
+      return Math.max(min, Math.min(max, value));
+    }
+
+    function slugify(value) {
+      return value
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/(^-|-$)/g, "") || "pad";
+    }
+
+    function normalizeFileToken(value) {
+      return value
+        .normalize("NFC")
+        .trim()
+        .toLowerCase()
+        .replace(/[♯＃]/g, "#")
+        .replace(/[♭]/g, "b")
+        .replace(/\s+/g, "");
+    }
+
+    function formatTime(seconds) {
+      if (!Number.isFinite(seconds) || seconds < 0) return "0:00";
+
+      const total = Math.floor(seconds);
+      const minutes = Math.floor(total / 60);
+      const secs = total % 60;
+
+      return `${minutes}:${String(secs).padStart(2, "0")}`;
+    }
+
+    function setStatus(message) {
+      const text = message || "";
+      dom.statusLine.textContent = text;
+      dom.toast.textContent = text;
+      dom.toast.classList.toggle("show", Boolean(text));
+
+      window.clearTimeout(setStatus.timeoutId);
+
+      if (text) {
+        setStatus.timeoutId = window.setTimeout(() => dom.toast.classList.remove("show"), 4200);
+      }
+    }
+
+    function openDatabase() {
+      return new Promise((resolve, reject) => {
+        const request = indexedDB.open(DB_NAME, DB_VERSION);
+
+        request.onupgradeneeded = () => {
+          const database = request.result;
+
+          if (!database.objectStoreNames.contains(PAD_STORE)) {
+            database.createObjectStore(PAD_STORE, { keyPath: "id" });
+          }
+
+          if (!database.objectStoreNames.contains(SETTINGS_STORE)) {
+            database.createObjectStore(SETTINGS_STORE, { keyPath: "id" });
+          }
+        };
+
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+    }
+
+    function store(name, mode = "readonly") {
+      return db.transaction(name, mode).objectStore(name);
+    }
+
+    function getAllPads() {
+      return new Promise((resolve, reject) => {
+        const request = store(PAD_STORE).getAll();
+        request.onsuccess = () => resolve(request.result || []);
+        request.onerror = () => reject(request.error);
+      });
+    }
+
+    function savePad(pad) {
+      return new Promise((resolve, reject) => {
+        const request = store(PAD_STORE, "readwrite").put(pad);
+        request.onsuccess = () => resolve();
+        request.onerror = () => reject(request.error);
+      });
+    }
+
+    function deletePadFromDb(padId) {
+      return new Promise((resolve, reject) => {
+        const request = store(PAD_STORE, "readwrite").delete(padId);
+        request.onsuccess = () => resolve();
+        request.onerror = () => reject(request.error);
+      });
+    }
+
+    function loadGlobalConfig() {
+      return new Promise(resolve => {
+        try {
+          const request = store(SETTINGS_STORE).get("global");
+          request.onsuccess = () => resolve(request.result?.value || null);
+          request.onerror = () => resolve(null);
+        } catch {
+          resolve(null);
+        }
+      });
+    }
+
+    function saveGlobalConfigNow() {
+      if (!db) return Promise.resolve();
+
+      return new Promise(resolve => {
+        try {
+          const request = store(SETTINGS_STORE, "readwrite").put({
+            id: "global",
+            value: getGlobalConfig()
+          });
+          request.onsuccess = () => resolve();
+          request.onerror = () => resolve();
+        } catch {
+          resolve();
+        }
+      });
+    }
+
+    function scheduleGlobalSave() {
+      window.clearTimeout(globalSaveTimer);
+      globalSaveTimer = window.setTimeout(saveGlobalConfigNow, 350);
+    }
+
+    async function requestPersistentStorage() {
+      if (!navigator.storage?.persist) return false;
+      try {
+        return await navigator.storage.persist();
+      } catch {
+        return false;
+      }
+    }
+
+    function getGlobalConfig() {
+      return {
+        notation: state.notation,
+        volume: state.volume,
+        showVolumeControl: state.showVolumeControl,
+        showProgressControl: state.showProgressControl,
+        keepScreenAwake: state.keepScreenAwake
+      };
+    }
+
+    function getPadConfig() {
+      return {
+        stopOnThemeChange: state.stopOnThemeChange,
+        resetVariationOnLeave: state.resetVariationOnLeave,
+        loopFadeSeconds: state.loopFadeSeconds
+      };
+    }
+
+    function applyGlobalConfig(config = DEFAULT_GLOBAL_CONFIG) {
+      const merged = { ...DEFAULT_GLOBAL_CONFIG, ...config };
+      state.notation = merged.notation === "flat" ? "flat" : "sharp";
+      state.volume = clamp(Number(merged.volume ?? 1), 0, 1);
+      state.showVolumeControl = Boolean(merged.showVolumeControl);
+      state.showProgressControl = Boolean(merged.showProgressControl);
+      state.keepScreenAwake = Boolean(merged.keepScreenAwake);
+
+      dom.sharpOption.classList.toggle("active", state.notation === "sharp");
+      dom.flatOption.classList.toggle("active", state.notation === "flat");
+      updateSwitch(dom.showVolumeControl, state.showVolumeControl);
+      updateSwitch(dom.showProgressControl, state.showProgressControl);
+      updateSwitch(dom.keepScreenAwake, state.keepScreenAwake);
+      updateVolumeUI();
+      updateProgressVisibility();
+      audioEngine.setVolume(state.volume);
+      updateWakeLock();
+      requestRender();
+    }
+
+    function applyPadConfig(config = DEFAULT_PAD_CONFIG) {
+      const merged = { ...DEFAULT_PAD_CONFIG, ...config };
+      state.stopOnThemeChange = Boolean(merged.stopOnThemeChange);
+      state.resetVariationOnLeave = Boolean(merged.resetVariationOnLeave);
+      state.loopFadeSeconds = clamp(Number(merged.loopFadeSeconds) || 0, 0, 30);
+
+      updateSwitch(dom.stopOnThemeChange, state.stopOnThemeChange);
+      updateSwitch(dom.resetVariationOnLeave, state.resetVariationOnLeave);
+      dom.loopFadeSeconds.value = String(state.loopFadeSeconds);
+      dom.loopFadeValue.textContent = `${state.loopFadeSeconds.toFixed(state.loopFadeSeconds % 1 ? 1 : 0)}s`;
+      audioEngine.setLoopFade(state.loopFadeSeconds);
+    }
+
+    function updateSwitch(button, enabled) {
+      button.classList.toggle("active", enabled);
+    }
+
+    function updateVolumeUI() {
+      const value = Math.round(state.volume * 100);
+      dom.volumeSlider.value = String(value);
+      dom.volumeStrip.style.setProperty("--volume-percent", `${value}%`);
+      dom.volumeStrip.classList.toggle("muted", value === 0);
+      dom.volumeStrip.classList.toggle("hidden", !state.showVolumeControl);
+    }
+
+    function updateProgressVisibility() {
+      dom.progressStrip.classList.toggle("hidden", !state.showProgressControl);
+      updateProgressUI();
+
+      if (state.showProgressControl && audioEngine.current) {
+        startProgressTimer();
+      } else if (!state.showProgressControl) {
+        stopProgressTimer();
+      }
+    }
+
+    function updateProgressUI() {
+      const audio = audioEngine.current?.activeAudio;
+      const canShow =
+        state.showProgressControl &&
+        Boolean(audio) &&
+        Number.isFinite(audio.duration) &&
+        audio.duration > 0;
+
+      dom.progressSlider.disabled = !canShow;
+
+      if (!canShow) {
+        if (!isSeekingProgress) dom.progressSlider.value = "0";
+        dom.progressValue.textContent = "0:00 / 0:00";
+        return;
+      }
+
+      const ratio = clamp(audio.currentTime / audio.duration, 0, 1);
+
+      if (!isSeekingProgress) {
+        dom.progressSlider.value = String(Math.round(ratio * 1000));
+      }
+
+      dom.progressValue.textContent = `${formatTime(audio.currentTime)} / ${formatTime(audio.duration)}`;
+    }
+
+    function startProgressTimer() {
+      if (progressTimer || !state.showProgressControl || !audioEngine.current) return;
+      progressTimer = window.setInterval(updateProgressUI, 250);
+    }
+
+    function stopProgressTimer() {
+      if (!progressTimer) return;
+      window.clearInterval(progressTimer);
+      progressTimer = 0;
+    }
+
+    async function requestWakeLock() {
+      if (!state.keepScreenAwake || !("wakeLock" in navigator)) return;
+
+      try {
+        wakeLock = await navigator.wakeLock.request("screen");
+      } catch {
+        wakeLock = null;
+      }
+    }
+
+    async function releaseWakeLock() {
+      if (!wakeLock) return;
+
+      try {
+        await wakeLock.release();
+      } catch {}
+
+      wakeLock = null;
+    }
+
+    async function updateWakeLock() {
+      if (state.keepScreenAwake && document.visibilityState === "visible") {
+        await requestWakeLock();
+      } else {
+        await releaseWakeLock();
+      }
+    }
+
+    function notePosition(noteId) {
+      const index = notes.findIndex(note => note.id === noteId);
+      return {
+        col: (index % GRID_COLUMNS) + 1,
+        row: Math.floor(index / GRID_COLUMNS) + 1
+      };
+    }
+
+    function noteLabel(note) {
+      return state.notation === "flat" ? note.flat : note.sharp;
+    }
+
+    function getActivePad() {
+      return state.pads.find(pad => pad.id === state.activePadId) || null;
+    }
+
+    function getAudioFile(noteId, variationIndex) {
+      return getActivePad()?.files.find(file => file.noteId === noteId && file.variationIndex === variationIndex) || null;
+    }
+
+    function getNoteVariations(noteId) {
+      return (getActivePad()?.files || [])
+        .filter(file => file.noteId === noteId)
+        .sort((a, b) => a.variationIndex - b.variationIndex);
+    }
+
+    function getVariation(noteId) {
+      return state.variationByNote[noteId] || 0;
+    }
+
+    function resetNoteVariation(noteId) {
+      state.variationByNote[noteId] = getNoteVariations(noteId)[0]?.variationIndex || 0;
+    }
+
+    function resetAllVariations() {
+      for (const note of notes) resetNoteVariation(note.id);
+    }
+
+    function getVariationData(noteId) {
+      const variationIndex = getVariation(noteId);
+      const audioFile = getAudioFile(noteId, variationIndex);
+
+      return {
+        variationIndex,
+        variationName: audioFile?.variationName || ""
+      };
+    }
+
+    function parseAudioFileName(fileName) {
+      const cleanName = fileName.split("/").pop().replace(/\.[^.]+$/, "");
+      const parts = cleanName
+        .split(/[-_]/)
+        .map(part => part.trim())
+        .filter(Boolean);
+
+      if (parts.length < 2) return null;
+
+      const noteId = NOTE_ALIASES.get(normalizeFileToken(parts[0]));
+      const variationIndex = Number.parseInt(parts[1], 10);
+
+      if (!noteId || !Number.isInteger(variationIndex) || variationIndex < 1) return null;
+
+      return {
+        noteId,
+        variationIndex,
+        variationName: parts.slice(2).join(" ").trim() || `Variação ${variationIndex}`
+      };
+    }
+
+    function validateManifest(manifest) {
+      if (!manifest || typeof manifest !== "object") {
+        throw new Error("pad.json inválido.");
+      }
+
+      if (!manifest.name || typeof manifest.name !== "string") {
+        throw new Error("O pad.json precisa ter o campo name.");
+      }
+
+      return {
+        id: manifest.id ? slugify(String(manifest.id)) : slugify(manifest.name),
+        name: String(manifest.name).trim(),
+        creator: manifest.creator ? String(manifest.creator).trim() : "Criador desconhecido",
+        version: manifest.version ? String(manifest.version).trim() : "1.0.0",
+        updatedAt: manifest.updatedAt ? String(manifest.updatedAt).trim() : "",
+        updateUrl: manifest.updateUrl ? String(manifest.updateUrl).trim() : ""
+      };
+    }
+
+    function getExtension(path) {
+      return path.split(".").pop().toLowerCase();
+    }
+
+    async function buildPadFromEntries(entries, sourceName) {
+      const usableEntries = entries.filter(entry => !entry.path.includes("__MACOSX/") && !entry.isDirectory);
+      const manifestEntry = usableEntries.find(entry => entry.path.split("/").pop().toLowerCase() === "pad.json");
+
+      if (!manifestEntry) {
+        throw new Error("ZIP/pasta incompatível: faltou pad.json.");
+      }
+
+      const manifestText = (await manifestEntry.text()).replace(/^\uFEFF/, "");
+      const manifest = validateManifest(JSON.parse(manifestText));
+      const manifestDir = manifestEntry.path.includes("/")
+        ? manifestEntry.path.slice(0, manifestEntry.path.lastIndexOf("/") + 1)
+        : "";
+
+      const files = [];
+      const seen = new Set();
+
+      for (const entry of usableEntries) {
+        if (entry.path === manifestEntry.path) continue;
+        if (manifestDir && !entry.path.startsWith(manifestDir)) continue;
+
+        const ext = getExtension(entry.path);
+        if (!AUDIO_EXTENSIONS.has(ext)) continue;
+
+        const parsed = parseAudioFileName(entry.path.split("/").pop());
+        if (!parsed) continue;
+
+        const key = `${parsed.noteId}:${parsed.variationIndex}`;
+        if (seen.has(key)) {
+          throw new Error(`Arquivo duplicado para ${parsed.noteId} variação ${parsed.variationIndex}.`);
+        }
+
+        seen.add(key);
+
+        files.push({
+          ...parsed,
+          fileName: entry.path.split("/").pop(),
+          type: entry.type || `audio/${ext}`,
+          blob: await entry.blob()
+        });
+      }
+
+      if (!files.length) {
+        throw new Error("Nenhum áudio válido encontrado. Confira nomes como A-1-Grave.mp3, Bb-1-Grave.mp3 ou La#-1-Grave.mp3.");
+      }
+
+      return {
+        id: manifest.id,
+        manifest: {
+          ...manifest,
+          sourceName,
+          importedAt: new Date().toISOString()
+        },
+        config: { ...DEFAULT_PAD_CONFIG },
+        files
+      };
+    }
+
+    async function ensureZipLibrary() {
+      if (window.JSZip) return window.JSZip;
+
+      if (!zipLoadPromise) {
+        zipLoadPromise = new Promise((resolve, reject) => {
+          const script = document.createElement("script");
+          script.src = "https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js";
+          script.async = true;
+          script.onload = () => resolve(window.JSZip);
+          script.onerror = () => reject(new Error("Não foi possível carregar o leitor de ZIP."));
+          document.head.appendChild(script);
+        });
+      }
+
+      return zipLoadPromise;
+    }
+
+    async function importZipFile(file) {
+      setStatus("Lendo ZIP...");
+      const JSZip = await ensureZipLibrary();
+      const zip = await JSZip.loadAsync(await file.arrayBuffer());
+
+      const entries = Object.values(zip.files).map(zipEntry => ({
+        path: zipEntry.name,
+        isDirectory: zipEntry.dir,
+        type: "",
+        text: () => zipEntry.async("string"),
+        blob: () => zipEntry.async("blob")
+      }));
+
+      const pad = await buildPadFromEntries(entries, file.name);
+      await saveImportedPad(pad);
+    }
+
+    async function importFolderFiles(fileList) {
+      const files = Array.from(fileList);
+      if (!files.length) return;
+
+      setStatus("Lendo pasta...");
+
+      const entries = files.map(file => ({
+        path: file.webkitRelativePath || file.name,
+        isDirectory: false,
+        type: file.type,
+        text: () => file.text(),
+        blob: () => file
+      }));
+
+      const pad = await buildPadFromEntries(entries, files[0].webkitRelativePath?.split("/")[0] || "Pasta local");
+      await saveImportedPad(pad);
+    }
+
+    async function importZipLink(url) {
+      if (!url) return;
+
+      setStatus("Baixando ZIP...");
+      const response = await fetch(url, { mode: "cors" });
+
+      if (!response.ok) throw new Error(`Falha ao baixar ZIP: ${response.status}`);
+
+      const blob = await response.blob();
+      const file = new File([blob], "pad-importado.zip", { type: blob.type || "application/zip" });
+      await importZipFile(file);
+    }
+
+    async function saveImportedPad(pad) {
+      setStatus("Salvando pad no navegador...");
+
+      const existing = state.pads.find(item => item.id === pad.id);
+
+      if (existing?.config) {
+        pad.config = { ...DEFAULT_PAD_CONFIG, ...existing.config };
+      }
+
+      await savePad(pad);
+      await requestPersistentStorage();
+      await loadPads();
+      selectPad(pad.id, { force: true, stopAudio: true });
+      setStatus(`Pad importado: ${pad.manifest.name}`);
+    }
+
+    async function loadPads() {
+      state.pads = await getAllPads();
+      state.pads.sort((a, b) => a.manifest.name.localeCompare(b.manifest.name));
+
+      if (!state.pads.some(pad => pad.id === state.activePadId)) {
+        state.activePadId = state.pads[0]?.id || null;
+      }
+
+      applyPadConfig(getActivePad()?.config || DEFAULT_PAD_CONFIG);
+      resetAllVariations();
+      renderThemeMenu();
+      requestRender();
+    }
+
+    function renderThemeMenu() {
+      dom.themeMenu.innerHTML = "";
+
+      const activePad = getActivePad();
+      dom.themeButton.textContent = activePad?.manifest.name || "Nenhum pad";
+
+      const title = document.createElement("div");
+      title.className = "pad-menu-title";
+      title.textContent = "Pads";
+      dom.themeMenu.appendChild(title);
+
+      const list = document.createElement("div");
+      list.className = "pad-list";
+
+      if (!state.pads.length) {
+        const empty = document.createElement("div");
+        empty.className = "theme-item";
+        empty.style.pointerEvents = "none";
+        empty.innerHTML = `<span class="pad-name">Nenhum pad importado</span><span class="pad-meta">Importe um ZIP ou pasta</span>`;
+        list.appendChild(empty);
+      } else {
+        for (const pad of state.pads) {
+          const item = document.createElement("button");
+          item.className = `theme-item${pad.id === state.activePadId ? " active" : ""}`;
+          item.type = "button";
+          item.dataset.padId = pad.id;
+
+          const meta = [
+            pad.manifest.creator,
+            pad.manifest.version ? `v${pad.manifest.version}` : "",
+            pad.manifest.updatedAt || ""
+          ].filter(Boolean).join(" · ");
+
+          item.innerHTML = `
+            <span class="pad-name">${pad.manifest.name}</span>
+            <span class="pad-meta">${meta || "Sem metadados"}</span>
+          `;
+
+          list.appendChild(item);
+        }
+      }
+
+      dom.themeMenu.appendChild(list);
+
+      const importTitle = document.createElement("div");
+      importTitle.className = "pad-menu-title";
+      importTitle.textContent = "Importar";
+      dom.themeMenu.appendChild(importTitle);
+
+      const importActions = document.createElement("div");
+      importActions.className = "import-actions";
+      importActions.innerHTML = `
+        <button class="menu-button" id="importZipButton" type="button">ZIP</button>
+        <button class="menu-button" id="importFolderButton" type="button">Pasta</button>
+      `;
+      dom.themeMenu.appendChild(importActions);
+
+      const linkImport = document.createElement("div");
+      linkImport.className = "link-import";
+      linkImport.innerHTML = `
+        <input class="link-input" id="importLinkInput" type="url" placeholder="Link direto do ZIP" />
+        <button class="menu-button" id="importLinkButton" type="button">OK</button>
+      `;
+      dom.themeMenu.appendChild(linkImport);
+
+      const activeActions = document.createElement("div");
+      activeActions.className = `pad-actions${activePad?.manifest.updateUrl ? "" : " single"}`;
+      activeActions.innerHTML = `
+        ${activePad?.manifest.updateUrl ? `<button class="menu-button" id="updatePadButton" type="button">Atualizar</button>` : ""}
+        <button class="menu-button danger" id="deletePadButton" type="button">Excluir selecionado</button>
+      `;
+      dom.themeMenu.appendChild(activeActions);
+    }
+
+    function selectPad(padId, options = {}) {
+      const changed = state.activePadId !== padId;
+
+      if (changed || options.force) {
+        audioEngine.stopAll();
+        state.activePadId = padId;
+        resetAllVariations();
+
+        if (state.stopOnThemeChange || options.stopAudio || options.force) {
+          state.playingNoteId = null;
+          state.selectedNoteId = null;
+        }
+
+        applyPadConfig(getActivePad()?.config || DEFAULT_PAD_CONFIG);
+      }
+
+      closeMenus();
+      renderThemeMenu();
+      requestRender();
+    }
+
+    function closeMenus() {
+      dom.themePicker.classList.remove("open");
+      dom.settings.classList.remove("open");
+    }
+
+    function triggerBounce(type) {
+      bounceType = type;
+      bouncePulse = bouncePulse ? 0 : 1;
+      window.clearTimeout(bounceTimer);
+      requestRender();
+
+      bounceTimer = window.setTimeout(() => {
+        bounceType = null;
+        requestRender();
+      }, 260);
+    }
+
+    function createNoteElement(note) {
+      const button = document.createElement("button");
+      const position = notePosition(note.id);
+      const edgeClasses = [
+        position.row === 1 ? "edge-top" : "",
+        position.col === GRID_COLUMNS ? "edge-right" : "",
+        position.row === GRID_ROWS ? "edge-bottom" : "",
+        position.col === 1 ? "edge-left" : ""
+      ].filter(Boolean).join(" ");
+
+      button.type = "button";
+      button.className = `note disabled ${edgeClasses}`;
+      button.dataset.noteId = note.id;
+      button.style.gridColumn = String(position.col);
+      button.style.gridRow = String(position.row);
+
+      button.innerHTML = `
+        <div class="variation-number"></div>
+        <div></div>
+        <div class="note-label"></div>
+        <div class="variation-name"><span></span></div>
+        <div class="variation-controls">
+          <button class="arrow" type="button" data-action="previous" aria-label="Variação anterior">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="m15 18-6-6 6-6"></path>
+            </svg>
+          </button>
+          <div class="variation-center"></div>
+          <button class="arrow" type="button" data-action="next" aria-label="Próxima variação">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="m9 18 6-6-6-6"></path>
+            </svg>
+          </button>
+        </div>
+      `;
+
+      noteRefs.set(note.id, {
+        root: button,
+        edgeClasses,
+        number: button.querySelector(".variation-number"),
+        label: button.querySelector(".note-label"),
+        name: button.querySelector(".variation-name span"),
+        center: button.querySelector(".variation-center")
+      });
+
+      return button;
+    }
+
+    function renderNote(note) {
+      const ref = noteRefs.get(note.id);
+      if (!ref) return;
+
+      const hasVariations = Boolean(getActivePad() && getNoteVariations(note.id).length);
+      const isSelected = state.selectedNoteId === note.id;
+      const isPlaying = state.playingNoteId === note.id;
+      const { variationIndex, variationName } = getVariationData(note.id);
+      const bounceClass = isSelected && bounceType === BOUNCE_VARIATION
+        ? bouncePulse ? " variation-bounce-a" : " variation-bounce-b"
+        : "";
+      const colorClass = hasVariations ? ` var-color-${((variationIndex || 1) - 1) % 20 + 1}` : "";
+
+      ref.root.className = `note ${ref.edgeClasses}${colorClass}${hasVariations ? "" : " disabled"}${isSelected ? " selected" : ""}${isPlaying ? " playing" : ""}${bounceClass}`;
+      ref.number.textContent = hasVariations ? variationIndex : "";
+      ref.label.textContent = noteLabel(note);
+      ref.name.textContent = hasVariations ? variationName : "";
+      ref.center.textContent = hasVariations ? variationName : "";
+    }
+
+    function render() {
+      renderFrame = 0;
+      dom.body.classList.toggle("is-playing", Boolean(state.playingNoteId));
+      for (const note of notes) renderNote(note);
+    }
+
+    function requestRender() {
+      if (renderFrame) return;
+      renderFrame = requestAnimationFrame(render);
+    }
+
+    function setupPads() {
+      dom.padGrid.replaceChildren(...notes.map(createNoteElement));
+      render();
+    }
+
+    async function toggleNotation() {
+      state.notation = state.notation === "sharp" ? "flat" : "sharp";
+      dom.sharpOption.classList.toggle("active", state.notation === "sharp");
+      dom.flatOption.classList.toggle("active", state.notation === "flat");
+      requestRender();
+      scheduleGlobalSave();
+    }
+
+    function stopNote(noteId) {
+      if (state.resetVariationOnLeave) resetNoteVariation(noteId);
+      audioEngine.stop(noteId);
+      state.playingNoteId = null;
+      state.selectedNoteId = null;
+      requestRender();
+    }
+
+    async function toggleNote(noteId) {
+      if (!getActivePad() || !getNoteVariations(noteId).length) return;
+
+      const activeNoteId = state.playingNoteId;
+
+      if (activeNoteId === noteId) {
+        if (audioEngine.current?.paused) {
+          await audioEngine.resume();
+        } else {
+          audioEngine.pause();
+        }
+
+        state.selectedNoteId = noteId;
+        requestRender();
+        return;
+      }
+
+      if (state.resetVariationOnLeave && activeNoteId && activeNoteId !== noteId) {
+        resetNoteVariation(activeNoteId);
+      }
+
+      if (!getVariation(noteId)) resetNoteVariation(noteId);
+
+      state.playingNoteId = noteId;
+      state.selectedNoteId = noteId;
+      await audioEngine.play(noteId, getVariation(noteId));
+      requestWakeLock();
+      requestRender();
+    }
+
+    async function changeActiveVariation(direction) {
+      const activeNoteId = state.playingNoteId || state.selectedNoteId;
+      const variations = activeNoteId ? getNoteVariations(activeNoteId) : [];
+      if (!activeNoteId || !variations.length) return;
+
+      const indexes = variations.map(item => item.variationIndex);
+      const currentPos = indexes.indexOf(getVariation(activeNoteId));
+      let nextPos = currentPos + direction;
+
+      if (nextPos < 0) nextPos = indexes.length - 1;
+      if (nextPos >= indexes.length) nextPos = 0;
+
+      state.variationByNote[activeNoteId] = indexes[nextPos];
+      state.playingNoteId = activeNoteId;
+      state.selectedNoteId = activeNoteId;
+      await audioEngine.play(activeNoteId, getVariation(activeNoteId));
+      triggerBounce(BOUNCE_VARIATION);
+      requestWakeLock();
+      requestRender();
+    }
+
+    function startGesture(event) {
+      const ignored = event.target.closest(".header, .arrow, .menu");
+      const noteId = event.target.closest(".note")?.dataset.noteId ?? null;
+
+      const gesture = {
+        startX: event.clientX,
+        startY: event.clientY,
+        noteId,
+        ignored: Boolean(ignored),
+        longPressTriggered: false,
+        longPressTimer: 0
+      };
+
+      if (!gesture.ignored && noteId && state.playingNoteId === noteId) {
+        gesture.longPressTimer = window.setTimeout(() => {
+          const activeGesture = state.gestures.get(event.pointerId);
+          if (!activeGesture) return;
+
+          activeGesture.longPressTriggered = true;
+          stopNote(noteId);
+        }, LONG_PRESS_MS);
+      }
+
+      state.gestures.set(event.pointerId, gesture);
+    }
+
+    function finishGesture(event) {
+      const gesture = state.gestures.get(event.pointerId);
+      if (!gesture) return;
+
+      state.gestures.delete(event.pointerId);
+      window.clearTimeout(gesture.longPressTimer);
+
+      if (gesture.ignored || gesture.longPressTriggered) return;
+
+      const dx = event.clientX - gesture.startX;
+      const dy = event.clientY - gesture.startY;
+      const absX = Math.abs(dx);
+      const distance = Math.hypot(dx, dy);
+      const hasActiveNote = Boolean(state.playingNoteId || state.selectedNoteId);
+      const isSwipe = hasActiveNote && distance > SWIPE_TOTAL_DISTANCE && absX > SWIPE_MIN_HORIZONTAL;
+      const isTap = !isSwipe && distance < TAP_DISTANCE && Boolean(gesture.noteId);
+
+      if (isSwipe) {
+        const now = performance.now();
+        if (now - state.lastSwipeAt < SWIPE_COOLDOWN_MS) return;
+        state.lastSwipeAt = now;
+        changeActiveVariation(dx > 0 ? -1 : 1);
+        return;
+      }
+
+      if (isTap) toggleNote(gesture.noteId);
+    }
+
+    function bindEvents() {
+      dom.padGrid.addEventListener("pointerdown", event => {
+        const arrow = event.target.closest(".arrow");
+
+        if (arrow) {
+          event.stopPropagation();
+          changeActiveVariation(arrow.dataset.action === "next" ? 1 : -1);
+          return;
+        }
+
+        startGesture(event);
+      }, { passive: true });
+
+      dom.padGrid.addEventListener("pointermove", event => {
+        const gesture = state.gestures.get(event.pointerId);
+        if (!gesture?.longPressTimer) return;
+
+        const distance = Math.hypot(event.clientX - gesture.startX, event.clientY - gesture.startY);
+
+        if (distance > TAP_DISTANCE) {
+          window.clearTimeout(gesture.longPressTimer);
+          gesture.longPressTimer = 0;
+        }
+      }, { passive: true });
+
+      dom.padGrid.addEventListener("pointerup", finishGesture, { passive: true });
+
+      dom.padGrid.addEventListener("pointercancel", event => {
+        const gesture = state.gestures.get(event.pointerId);
+        if (gesture?.longPressTimer) window.clearTimeout(gesture.longPressTimer);
+        state.gestures.delete(event.pointerId);
+      }, { passive: true });
+
+      dom.themeButton.addEventListener("click", event => {
+        event.stopPropagation();
+        dom.settings.classList.remove("open");
+        renderThemeMenu();
+        dom.themePicker.classList.toggle("open");
+      });
+
+      dom.themeMenu.addEventListener("click", onThemeMenuClick);
+      dom.settingsButton.addEventListener("click", onSettingsClick);
+      dom.settingsMenu.addEventListener("click", event => event.stopPropagation());
+      dom.notationToggle.addEventListener("click", toggleNotation);
+
+      dom.stopOnThemeChange.addEventListener("click", () => {
+        state.stopOnThemeChange = !state.stopOnThemeChange;
+        updateSwitch(dom.stopOnThemeChange, state.stopOnThemeChange);
+      });
+
+      dom.resetVariationOnLeave.addEventListener("click", () => {
+        state.resetVariationOnLeave = !state.resetVariationOnLeave;
+        updateSwitch(dom.resetVariationOnLeave, state.resetVariationOnLeave);
+
+        if (state.resetVariationOnLeave) {
+          resetAllVariations();
+          requestRender();
+        }
+      });
+
+      dom.loopFadeSeconds.addEventListener("input", () => {
+        audioEngine.setLoopFade(Number(dom.loopFadeSeconds.value) || 0);
+        dom.loopFadeValue.textContent = `${state.loopFadeSeconds.toFixed(state.loopFadeSeconds % 1 ? 1 : 0)}s`;
+      });
+
+      dom.volumeSlider.addEventListener("input", () => {
+        audioEngine.setVolume(Number(dom.volumeSlider.value) / 100);
+        updateVolumeUI();
+        scheduleGlobalSave();
+      });
+
+      dom.progressSlider.addEventListener("pointerdown", () => {
+        isSeekingProgress = true;
+      });
+
+      dom.progressSlider.addEventListener("input", () => {
+        const ratio = Number(dom.progressSlider.value) / 1000;
+        const audio = audioEngine.current?.activeAudio;
+
+        dom.progressValue.textContent =
+          audio && Number.isFinite(audio.duration) && audio.duration > 0
+            ? `${formatTime(audio.duration * ratio)} / ${formatTime(audio.duration)}`
+            : "0:00 / 0:00";
+      });
+
+      dom.progressSlider.addEventListener("change", () => {
+        isSeekingProgress = false;
+        audioEngine.seekByRatio(Number(dom.progressSlider.value) / 1000);
+      });
+
+      dom.progressSlider.addEventListener("pointerup", () => {
+        isSeekingProgress = false;
+      });
+
+      dom.showVolumeControl.addEventListener("click", () => {
+        state.showVolumeControl = !state.showVolumeControl;
+        updateSwitch(dom.showVolumeControl, state.showVolumeControl);
+        updateVolumeUI();
+        scheduleGlobalSave();
+      });
+
+      dom.showProgressControl.addEventListener("click", () => {
+        state.showProgressControl = !state.showProgressControl;
+        updateSwitch(dom.showProgressControl, state.showProgressControl);
+        updateProgressVisibility();
+        scheduleGlobalSave();
+      });
+
+      dom.keepScreenAwake.addEventListener("click", () => {
+        state.keepScreenAwake = !state.keepScreenAwake;
+        updateSwitch(dom.keepScreenAwake, state.keepScreenAwake);
+        updateWakeLock();
+        scheduleGlobalSave();
+      });
+
+      dom.fullscreenButton.addEventListener("click", async event => {
+        event.stopPropagation();
+
+        try {
+          if (document.fullscreenElement) {
+            await document.exitFullscreen();
+          } else {
+            await document.documentElement.requestFullscreen();
+          }
+        } catch {
+          setStatus("Tela cheia não foi permitida pelo navegador.");
+        }
+      });
+
+      dom.saveCurrentPadConfigButton.addEventListener("click", async () => {
+        if (!state.activePadId) {
+          setStatus("Nenhum pad selecionado.");
+          return;
+        }
+
+        await saveConfigForPad(state.activePadId, getPadConfig());
+        setStatus("Configuração salva no pad atual.");
+      });
+
+      dom.saveAllPadsConfigButton.addEventListener("click", async () => {
+        if (!state.pads.length) {
+          setStatus("Nenhum pad importado.");
+          return;
+        }
+
+        const config = getPadConfig();
+
+        for (const pad of state.pads) {
+          pad.config = { ...DEFAULT_PAD_CONFIG, ...config };
+          await savePad(pad);
+        }
+
+        setStatus("Configuração salva em todos os pads.");
+      });
+
+      dom.zipInput.addEventListener("change", async () => {
+        const file = dom.zipInput.files?.[0];
+        dom.zipInput.value = "";
+        if (!file) return;
+
+        try {
+          await importZipFile(file);
+        } catch (error) {
+          console.error(error);
+          setStatus(error.message);
+        }
+      });
+
+      dom.folderInput.addEventListener("change", async () => {
+        const files = dom.folderInput.files;
+        dom.folderInput.value = "";
+        if (!files?.length) return;
+
+        try {
+          await importFolderFiles(files);
+        } catch (error) {
+          console.error(error);
+          setStatus(error.message);
+        }
+      });
+
+      document.addEventListener("click", closeMenus);
+
+      document.addEventListener("visibilitychange", () => {
+        updateWakeLock();
+      });
+
+      window.addEventListener("beforeunload", releaseWakeLock);
+
+      window.addEventListener("error", event => {
+        console.error(event.error || event.message);
+        setStatus(`Erro no app: ${event.message}`);
+      });
+    }
+
+    async function onThemeMenuClick(event) {
+      event.stopPropagation();
+
+      const padItem = event.target.closest(".theme-item");
+      const importZip = event.target.closest("#importZipButton");
+      const importFolder = event.target.closest("#importFolderButton");
+      const importLink = event.target.closest("#importLinkButton");
+      const updatePad = event.target.closest("#updatePadButton");
+      const deleteSelected = event.target.closest("#deletePadButton");
+
+      if (padItem?.dataset.padId) {
+        selectPad(padItem.dataset.padId);
+        return;
+      }
+
+      if (importZip) {
+        dom.zipInput.click();
+        return;
+      }
+
+      if (importFolder) {
+        dom.folderInput.click();
+        return;
+      }
+
+      if (importLink) {
+        const input = dom.themeMenu.querySelector("#importLinkInput");
+
+        try {
+          await importZipLink(input?.value.trim());
+        } catch (error) {
+          console.error(error);
+          setStatus(`${error.message}. Se for Drive/OneDrive, pode ser bloqueio de CORS; use ZIP local.`);
+        }
+
+        return;
+      }
+
+      if (updatePad) {
+        const pad = getActivePad();
+        if (!pad?.manifest.updateUrl) return;
+
+        try {
+          await importZipLink(pad.manifest.updateUrl);
+        } catch (error) {
+          console.error(error);
+          setStatus(`${error.message}. Não foi possível atualizar o pad.`);
+        }
+
+        return;
+      }
+
+      if (deleteSelected) {
+        await deleteSelectedPad();
+      }
+    }
+
+    function onSettingsClick(event) {
+      event.stopPropagation();
+      dom.themePicker.classList.remove("open");
+      dom.settings.classList.toggle("open");
+    }
+
+    async function saveConfigForPad(padId, config) {
+      const pad = state.pads.find(item => item.id === padId);
+      if (!pad) return false;
+
+      pad.config = { ...DEFAULT_PAD_CONFIG, ...config };
+      await savePad(pad);
+      return true;
+    }
+
+    async function deleteSelectedPad() {
+      if (!state.activePadId) return;
+
+      const pad = getActivePad();
+      await deletePadFromDb(state.activePadId);
+      audioEngine.stopAll();
+      state.activePadId = null;
+      state.playingNoteId = null;
+      state.selectedNoteId = null;
+      await loadPads();
+      setStatus(`Pad excluído: ${pad?.manifest.name || ""}`);
+    }
+
+    async function init() {
+      cacheDom();
+      setupPads();
+      bindEvents();
+      applyPadConfig(DEFAULT_PAD_CONFIG);
+      applyGlobalConfig(DEFAULT_GLOBAL_CONFIG);
+      renderThemeMenu();
+
+      try {
+        db = await openDatabase();
+        applyGlobalConfig(await loadGlobalConfig() || DEFAULT_GLOBAL_CONFIG);
+        await loadPads();
+      } catch (error) {
+        console.error(error);
+        setStatus(`Erro ao abrir biblioteca local: ${error.message}`);
+        renderThemeMenu();
+        requestRender();
+      }
+
+      updateWakeLock();
+    }
+
+    init();

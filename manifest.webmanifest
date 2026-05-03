@@ -1,0 +1,17 @@
+{
+  "name": "AtmosPad",
+  "short_name": "AtmosPad",
+  "description": "Continuous pad player for testing and playing atmospheric pads.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#04050a",
+  "theme_color": "#080914",
+  "icons": [
+    {
+      "src": "./assets/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
