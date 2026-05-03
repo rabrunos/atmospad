@@ -1,7 +1,5 @@
     "use strict";
 
-    const GRID_COLUMNS = 3;
-    const GRID_ROWS = 4;
     const SWIPE_TOTAL_DISTANCE = 46;
     const SWIPE_MIN_HORIZONTAL = 10;
     const SWIPE_COOLDOWN_MS = 180;
@@ -1130,14 +1128,6 @@
       }
     }
 
-    function notePosition(noteId) {
-      const index = notes.findIndex(note => note.id === noteId);
-      return {
-        col: (index % GRID_COLUMNS) + 1,
-        row: Math.floor(index / GRID_COLUMNS) + 1
-      };
-    }
-
     function noteLabel(note) {
       return state.notation === "flat" ? note.flat : note.sharp;
     }
@@ -1567,20 +1557,11 @@
 
     function createNoteElement(note) {
       const button = document.createElement("div");
-      const position = notePosition(note.id);
-      const edgeClasses = [
-        position.row === 1 ? "edge-top" : "",
-        position.col === GRID_COLUMNS ? "edge-right" : "",
-        position.row === GRID_ROWS ? "edge-bottom" : "",
-        position.col === 1 ? "edge-left" : ""
-      ].filter(Boolean).join(" ");
 
-      button.className = `note disabled ${edgeClasses}`;
+      button.className = "note disabled";
       button.setAttribute("role", "button");
       button.setAttribute("tabindex", "0");
       button.dataset.noteId = note.id;
-      button.style.gridColumn = String(position.col);
-      button.style.gridRow = String(position.row);
 
       button.innerHTML = `
         <div class="variation-number"></div>
@@ -1604,7 +1585,6 @@
 
       noteRefs.set(note.id, {
         root: button,
-        edgeClasses,
         number: button.querySelector(".variation-number"),
         label: button.querySelector(".note-label"),
         name: button.querySelector(".variation-name span"),
@@ -1627,7 +1607,7 @@
         : "";
       const colorClass = hasVariations ? ` var-color-${((variationIndex || 1) - 1) % 20 + 1}` : "";
 
-      ref.root.className = `note ${ref.edgeClasses}${colorClass}${hasVariations ? "" : " disabled"}${isSelected ? " selected" : ""}${isPlaying ? " playing" : ""}${bounceClass}`;
+      ref.root.className = `note${colorClass}${hasVariations ? "" : " disabled"}${isSelected ? " selected" : ""}${isPlaying ? " playing" : ""}${bounceClass}`;
       ref.root.setAttribute("aria-disabled", String(!hasVariations));
       ref.root.setAttribute("aria-pressed", String(isPlaying && !audioEngine.current?.paused));
       ref.root.setAttribute("aria-label", `${noteLabel(note)}${variationName ? `, ${variationName}` : ""}`);
