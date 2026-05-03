@@ -97,6 +97,7 @@
     let bounceTimer = 0;
     let progressTimer = 0;
     let globalSaveTimer = 0;
+    const padStateSaveTimers = new Map();
     let zipLoadPromise = null;
     let cloudSync = null;
     let cloudState = {
@@ -704,7 +705,8 @@
           pad.config = {
             stopOnThemeChange: config.stopOnThemeChange ?? DEFAULT_PAD_CONFIG.stopOnThemeChange,
             resetVariationOnLeave: config.resetVariationOnLeave ?? DEFAULT_PAD_CONFIG.resetVariationOnLeave,
-            loopFadeSeconds: config.loopFadeSeconds ?? DEFAULT_PAD_CONFIG.loopFadeSeconds
+            loopFadeSeconds: config.loopFadeSeconds ?? DEFAULT_PAD_CONFIG.loopFadeSeconds,
+            variationByNote: normalizeVariationByNote(pad, config.variationByNote)
           };
         } catch {
           pad.config = { ...DEFAULT_PAD_CONFIG };
@@ -816,6 +818,8 @@
       const pad = state.pads.find(item => item.id === padId);
       if (!pad) return;
 
+      window.clearTimeout(padStateSaveTimers.get(padId));
+      padStateSaveTimers.delete(padId);
       await deletePadFromDb(padId);
 
       if (state.activePadId === padId) {
@@ -1136,26 +1140,87 @@
       return state.pads.find(pad => pad.id === state.activePadId) || null;
     }
 
+    function getPadNoteVariations(pad, noteId) {
+      return (pad?.files || [])
+        .filter(file => file.noteId === noteId)
+        .sort((a, b) => a.variationIndex - b.variationIndex);
+    }
+
     function getAudioFile(noteId, variationIndex) {
       return getActivePad()?.files.find(file => file.noteId === noteId && file.variationIndex === variationIndex) || null;
     }
 
     function getNoteVariations(noteId) {
-      return (getActivePad()?.files || [])
-        .filter(file => file.noteId === noteId)
-        .sort((a, b) => a.variationIndex - b.variationIndex);
+      return getPadNoteVariations(getActivePad(), noteId);
     }
 
     function getVariation(noteId) {
       return state.variationByNote[noteId] || 0;
     }
 
-    function resetNoteVariation(noteId) {
-      state.variationByNote[noteId] = getNoteVariations(noteId)[0]?.variationIndex || 0;
+    function normalizeVariationByNote(pad, variationByNote = {}) {
+      const saved = variationByNote && typeof variationByNote === "object" ? variationByNote : {};
+
+      return Object.fromEntries(notes.map(note => {
+        const variations = getPadNoteVariations(pad, note.id);
+        if (!variations.length) return [note.id, 0];
+
+        const savedIndex = Number(saved[note.id]);
+        const variation = variations.find(item => item.variationIndex === savedIndex) || variations[0];
+        return [note.id, variation.variationIndex];
+      }));
     }
 
-    function resetAllVariations() {
+    function sameVariationState(left = {}, right = {}) {
+      return notes.every(note => Number(left[note.id] || 0) === Number(right[note.id] || 0));
+    }
+
+    function schedulePadStateSave(padId) {
+      window.clearTimeout(padStateSaveTimers.get(padId));
+
+      padStateSaveTimers.set(padId, window.setTimeout(async () => {
+        padStateSaveTimers.delete(padId);
+
+        const pad = state.pads.find(item => item.id === padId);
+        if (!pad) return;
+
+        try {
+          await savePad(pad);
+        } catch (error) {
+          console.error(error);
+        }
+      }, 300));
+    }
+
+    function persistActivePadVariations() {
+      const pad = getActivePad();
+      if (!pad) return;
+
+      pad.config = {
+        ...DEFAULT_PAD_CONFIG,
+        ...(pad.config || {}),
+        variationByNote: { ...state.variationByNote }
+      };
+      schedulePadStateSave(pad.id);
+    }
+
+    function applyPadVariations(pad = getActivePad()) {
+      const previous = pad?.config?.variationByNote || {};
+      state.variationByNote = normalizeVariationByNote(pad, previous);
+
+      if (pad && !sameVariationState(previous, state.variationByNote)) {
+        persistActivePadVariations();
+      }
+    }
+
+    function resetNoteVariation(noteId, options = {}) {
+      state.variationByNote[noteId] = getNoteVariations(noteId)[0]?.variationIndex || 0;
+      if (options.persist) persistActivePadVariations();
+    }
+
+    function resetAllVariations(options = {}) {
       for (const note of notes) resetNoteVariation(note.id);
+      if (options.persist) persistActivePadVariations();
     }
 
     function getVariationData(noteId) {
@@ -1355,6 +1420,12 @@
         pad.config = { ...DEFAULT_PAD_CONFIG, ...existing.config };
       }
 
+      pad.config = {
+        ...DEFAULT_PAD_CONFIG,
+        ...(pad.config || {}),
+        variationByNote: normalizeVariationByNote(pad, pad.config?.variationByNote)
+      };
+
       await savePad(pad);
       await requestPersistentStorage();
       await loadPads();
@@ -1371,7 +1442,7 @@
       }
 
       applyPadConfig(getActivePad()?.config || DEFAULT_PAD_CONFIG);
-      resetAllVariations();
+      applyPadVariations();
       renderThemeMenu();
       requestRender();
     }
@@ -1527,9 +1598,9 @@
         }
 
         state.activePadId = padId;
-        resetAllVariations();
 
         applyPadConfig(getActivePad()?.config || DEFAULT_PAD_CONFIG);
+        applyPadVariations();
       }
 
       closeMenus();
@@ -1643,7 +1714,7 @@
     }
 
     function stopNote(noteId) {
-      if (state.resetVariationOnLeave) resetNoteVariation(noteId);
+      if (state.resetVariationOnLeave) resetNoteVariation(noteId, { persist: true });
       audioEngine.stop(noteId);
       state.playingNoteId = null;
       state.selectedNoteId = null;
@@ -1675,10 +1746,10 @@
       }
 
       if (state.resetVariationOnLeave && activeNoteId && activeNoteId !== noteId) {
-        resetNoteVariation(activeNoteId);
+        resetNoteVariation(activeNoteId, { persist: true });
       }
 
-      if (!getVariation(noteId)) resetNoteVariation(noteId);
+      if (!getVariation(noteId)) resetNoteVariation(noteId, { persist: true });
 
       const didPlay = await audioEngine.play(noteId, getVariation(noteId));
       if (!didPlay) {
@@ -1717,6 +1788,7 @@
 
       state.playingNoteId = activeNoteId;
       state.selectedNoteId = activeNoteId;
+      persistActivePadVariations();
       triggerBounce(BOUNCE_VARIATION);
       requestWakeLock();
       requestRender();
@@ -1857,7 +1929,7 @@
         updateSwitch(dom.resetVariationOnLeave, state.resetVariationOnLeave);
 
         if (state.resetVariationOnLeave) {
-          resetAllVariations();
+          resetAllVariations({ persist: true });
           requestRender();
         }
       });
@@ -1950,7 +2022,12 @@
         const config = getPadConfig();
 
         for (const pad of state.pads) {
-          pad.config = { ...DEFAULT_PAD_CONFIG, ...config };
+          pad.config = {
+            ...DEFAULT_PAD_CONFIG,
+            ...(pad.config || {}),
+            ...config,
+            variationByNote: normalizeVariationByNote(pad, pad.config?.variationByNote)
+          };
           await savePad(pad);
         }
 
@@ -2160,7 +2237,12 @@
       const pad = state.pads.find(item => item.id === padId);
       if (!pad) return false;
 
-      pad.config = { ...DEFAULT_PAD_CONFIG, ...config };
+      pad.config = {
+        ...DEFAULT_PAD_CONFIG,
+        ...(pad.config || {}),
+        ...config,
+        variationByNote: normalizeVariationByNote(pad, pad.config?.variationByNote)
+      };
       await savePad(pad);
       return true;
     }
@@ -2169,6 +2251,8 @@
       if (!state.activePadId) return;
 
       const pad = getActivePad();
+      window.clearTimeout(padStateSaveTimers.get(state.activePadId));
+      padStateSaveTimers.delete(state.activePadId);
       await deletePadFromDb(state.activePadId);
       audioEngine.stopAll();
       state.activePadId = null;
