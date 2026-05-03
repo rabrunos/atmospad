@@ -42,6 +42,22 @@
         </button>
 
         <div class="menu settings-menu" id="settingsMenu">
+          <div class="setting cloud-profile">
+            <div class="setting-label">Nuvem</div>
+            <div class="cloud-account">
+              <div class="cloud-avatar" id="cloudAvatar" aria-hidden="true">G</div>
+              <div class="cloud-account-copy">
+                <div class="cloud-account-name" id="cloudAccountName">Google Drive opcional</div>
+                <div class="cloud-account-status" id="cloudAccountStatus">Funciona sem login.</div>
+              </div>
+            </div>
+            <div class="cloud-actions">
+              <button class="menu-button primary" id="googleSignInButton" type="button">Entrar com Google</button>
+              <button class="menu-button secondary hidden" id="googleSignOutButton" type="button">Sair</button>
+            </div>
+            <div class="status-line" id="cloudStatusLine"></div>
+          </div>
+
           <div class="setting">
             <div class="setting-label">Configurações</div>
             <button class="notation-toggle" id="notationToggle" type="button" aria-label="Alternar sustenido e bemol">
@@ -98,7 +114,7 @@
           <div class="setting">
             <div class="setting-label">Salvar configuração do pad</div>
             <div class="import-actions">
-              <button class="menu-button primary" id="saveCurrentPadConfigButton" type="button">Salvar no pad atual</button>
+              <button class="menu-button primary" id="saveCurrentPadConfigButton" type="button">Salvar nesse pad</button>
               <button class="menu-button secondary" id="saveAllPadsConfigButton" type="button">Salvar em todos</button>
             </div>
             <div class="status-line" id="statusLine"></div>
@@ -168,6 +184,7 @@
 
   <div class="toast" id="toast"></div>
 
+  <script src="./cloud-sync.js" defer></script>
   <script src="./app.js" defer></script>
 </body>
 </html>

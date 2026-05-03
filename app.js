@@ -13,6 +13,7 @@
     const PAD_STORE = "pads";
     const SETTINGS_STORE = "settings";
     const APP_INFO_URL = "./assets/app-info.json";
+    const CLOUD_CONFIG_URL = "./assets/cloud-config.json";
     const AUDIO_EXTENSIONS = new Set(["mp3", "wav", "ogg", "m4a", "aac", "flac", "webm"]);
 
     const DEFAULT_APP_INFO = {
@@ -98,6 +99,19 @@
     let progressTimer = 0;
     let globalSaveTimer = 0;
     let zipLoadPromise = null;
+    let cloudSync = null;
+    let cloudState = {
+      ready: false,
+      configured: false,
+      signedIn: false,
+      profile: null,
+      status: "idle",
+      scopes: ""
+    };
+    let cloudPadMap = new Map();
+    let cloudOperations = new Map();
+    let cloudImportOpen = false;
+    let pendingDeletePadId = null;
     let isSeekingProgress = false;
 
     const audioEngine = {
@@ -404,6 +418,12 @@
         fullscreenButton: document.getElementById("fullscreenButton"),
         settingsButton: document.getElementById("settingsButton"),
         settingsMenu: document.getElementById("settingsMenu"),
+        googleSignInButton: document.getElementById("googleSignInButton"),
+        googleSignOutButton: document.getElementById("googleSignOutButton"),
+        cloudAvatar: document.getElementById("cloudAvatar"),
+        cloudAccountName: document.getElementById("cloudAccountName"),
+        cloudAccountStatus: document.getElementById("cloudAccountStatus"),
+        cloudStatusLine: document.getElementById("cloudStatusLine"),
         notationToggle: document.getElementById("notationToggle"),
         sharpOption: document.getElementById("sharpOption"),
         flatOption: document.getElementById("flatOption"),
@@ -466,6 +486,24 @@
       return `${minutes}:${String(secs).padStart(2, "0")}`;
     }
 
+    function formatBytes(bytes) {
+      const value = Number(bytes) || 0;
+      if (value < 1024) return `${value} B`;
+      if (value < 1024 * 1024) return `${(value / 1024).toFixed(1)} KB`;
+      if (value < 1024 * 1024 * 1024) return `${(value / 1024 / 1024).toFixed(1)} MB`;
+      return `${(value / 1024 / 1024 / 1024).toFixed(1)} GB`;
+    }
+
+    function escapeHtml(value) {
+      return String(value ?? "").replace(/[&<>"']/g, char => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;"
+      }[char]));
+    }
+
     function setStatus(message) {
       const text = message || "";
       dom.statusLine.textContent = text;
@@ -515,6 +553,327 @@
       dom.appUpdatedAt.textContent = updatedAt;
       dom.appGithubRow.classList.toggle("hidden", !githubUrl);
       setTextOrLink(dom.appGithub, "AtmosPad", githubUrl);
+    }
+
+    function renderCloudProfile() {
+      const profile = cloudState.profile;
+      const configured = cloudState.configured;
+      const signedIn = cloudState.signedIn;
+
+      dom.googleSignInButton.disabled = !configured;
+      dom.googleSignInButton.classList.toggle("hidden", signedIn);
+      dom.googleSignOutButton.classList.toggle("hidden", !signedIn);
+
+      dom.cloudAvatar.replaceChildren();
+      dom.cloudAvatar.classList.toggle("has-image", Boolean(profile?.picture));
+
+      if (profile?.picture) {
+        const image = document.createElement("img");
+        image.src = profile.picture;
+        image.alt = "";
+        dom.cloudAvatar.appendChild(image);
+      } else {
+        dom.cloudAvatar.textContent = "G";
+      }
+
+      if (!configured) {
+        dom.cloudAccountName.textContent = "Google Drive nao configurado";
+        dom.cloudAccountStatus.textContent = "Informe o OAuth Client ID em assets/cloud-config.json.";
+        dom.cloudStatusLine.textContent = "A nuvem fica desativada ate configurar o Client ID.";
+        return;
+      }
+
+      if (signedIn) {
+        dom.cloudAccountName.textContent = profile?.name || "Google conectado";
+        dom.cloudAccountStatus.textContent = "Pasta privada do app no Drive.";
+        dom.cloudStatusLine.textContent = "Backups manuais por pad. Mantenha o app aberto durante upload/download.";
+        return;
+      }
+
+      dom.cloudAccountName.textContent = "Google Drive opcional";
+      dom.cloudAccountStatus.textContent = "Funciona sem login.";
+      dom.cloudStatusLine.textContent = "Use para salvar/restaurar pads na pasta privada do app.";
+    }
+
+    async function initCloudSync() {
+      if (!window.AtmosPadCloudSync) {
+        cloudState.status = "unavailable";
+        renderCloudProfile();
+        return;
+      }
+
+      cloudSync = new window.AtmosPadCloudSync({ configUrl: CLOUD_CONFIG_URL });
+      cloudSync.addEventListener("statechange", event => {
+        cloudState = event.detail;
+        renderCloudProfile();
+        renderThemeMenu();
+      });
+
+      try {
+        cloudState = await cloudSync.init();
+      } catch (error) {
+        console.error(error);
+        cloudState = { ...cloudState, ready: true, configured: false, status: "error" };
+        dom.cloudStatusLine.textContent = error.message;
+      }
+
+      renderCloudProfile();
+      renderThemeMenu();
+    }
+
+    async function ensureCloudSignedIn() {
+      if (!cloudSync) throw new Error("Sincronizacao com Google Drive indisponivel.");
+      if (!cloudState.configured) throw new Error("Configure o Google OAuth Client ID em assets/cloud-config.json.");
+      if (!cloudState.signedIn) {
+        cloudState = await cloudSync.signIn();
+        renderCloudProfile();
+      }
+    }
+
+    function setCloudOperation(padId, operation) {
+      cloudOperations.set(padId, operation);
+      renderThemeMenu();
+    }
+
+    function clearCloudOperation(padId) {
+      cloudOperations.delete(padId);
+      renderThemeMenu();
+    }
+
+    async function refreshCloudPads() {
+      await ensureCloudSignedIn();
+      const backups = await cloudSync.listPadBackups();
+      cloudPadMap = new Map(backups.map(file => [file.padId, file]));
+      renderThemeMenu();
+      return backups;
+    }
+
+    function padManifestForBackup(pad) {
+      return {
+        id: pad.id,
+        name: pad.manifest?.name || pad.id,
+        creator: pad.manifest?.creator || "Criador desconhecido",
+        version: pad.manifest?.version || "1.0.0",
+        updatedAt: pad.manifest?.updatedAt || "",
+        updateUrl: pad.manifest?.updateUrl || ""
+      };
+    }
+
+    async function createPadBackupBlob(pad, onProgress) {
+      const JSZip = await ensureZipLibrary();
+      const zip = new JSZip();
+
+      zip.file("pad.json", JSON.stringify(padManifestForBackup(pad), null, 2));
+      zip.file("config.json", JSON.stringify({
+        ...DEFAULT_PAD_CONFIG,
+        ...(pad.config || {}),
+        backupFormat: 1,
+        backedUpAt: new Date().toISOString()
+      }, null, 2));
+
+      for (const file of pad.files || []) {
+        zip.file(`audio/${file.fileName}`, file.blob, { binary: true });
+      }
+
+      return zip.generateAsync({
+        type: "blob",
+        mimeType: window.AtmosPadCloudSync?.padBackupMime || "application/zip",
+        compression: "STORE"
+      }, metadata => {
+        if (onProgress) onProgress(Math.round(metadata.percent || 0));
+      });
+    }
+
+    async function buildPadFromCloudBlob(blob, sourceName) {
+      const JSZip = await ensureZipLibrary();
+      const zip = await JSZip.loadAsync(await blob.arrayBuffer());
+      const zipFiles = Object.values(zip.files);
+      const configEntry = zipFiles.find(entry => entry.name.split("/").pop().toLowerCase() === "config.json");
+      const entries = zipFiles.map(zipEntry => ({
+        path: zipEntry.name,
+        isDirectory: zipEntry.dir,
+        type: "",
+        text: () => zipEntry.async("string"),
+        blob: () => zipEntry.async("blob")
+      }));
+
+      const pad = await buildPadFromEntries(entries, sourceName);
+
+      if (configEntry) {
+        try {
+          const config = JSON.parse(await configEntry.async("string"));
+          pad.config = {
+            stopOnThemeChange: config.stopOnThemeChange ?? DEFAULT_PAD_CONFIG.stopOnThemeChange,
+            resetVariationOnLeave: config.resetVariationOnLeave ?? DEFAULT_PAD_CONFIG.resetVariationOnLeave,
+            loopFadeSeconds: config.loopFadeSeconds ?? DEFAULT_PAD_CONFIG.loopFadeSeconds
+          };
+        } catch {
+          pad.config = { ...DEFAULT_PAD_CONFIG };
+        }
+      }
+
+      return pad;
+    }
+
+    async function uploadPadToCloud(padId) {
+      const pad = state.pads.find(item => item.id === padId);
+      if (!pad || cloudOperations.has(padId)) return;
+
+      await ensureCloudSignedIn();
+      setCloudOperation(padId, { type: "upload", progress: 0, text: "Preparando pacote" });
+
+      try {
+        const blob = await createPadBackupBlob(pad, percent => {
+          setCloudOperation(padId, {
+            type: "upload",
+            progress: Math.round(percent * 0.35),
+            text: `Compactando ${percent}%`
+          });
+        });
+
+        setCloudOperation(padId, {
+          type: "upload",
+          progress: 35,
+          text: `Enviando ${formatBytes(blob.size)}`
+        });
+
+        const backup = await cloudSync.uploadPadBackup({
+          pad,
+          blob,
+          existingFileId: cloudPadMap.get(padId)?.fileId,
+          onProgress: progress => {
+            setCloudOperation(padId, {
+              type: "upload",
+              progress: 35 + Math.round((progress.percent || 0) * 0.65),
+              text: `Enviando ${progress.percent || 0}%`
+            });
+          }
+        });
+
+        cloudPadMap.set(padId, backup);
+        setStatus(`Backup salvo na nuvem: ${pad.manifest.name}`);
+      } catch (error) {
+        console.error(error);
+        setStatus(`${error.message}. Tente entrar novamente e mantenha o app aberto.`);
+      } finally {
+        clearCloudOperation(padId);
+      }
+    }
+
+    async function restoreCloudPad(file) {
+      const padId = file.padId;
+      if (!file?.fileId || cloudOperations.has(padId)) return;
+
+      await ensureCloudSignedIn();
+      setCloudOperation(padId, {
+        type: "download",
+        progress: 0,
+        text: `Baixando ${file.size ? formatBytes(file.size) : "pad"}`
+      });
+
+      try {
+        const blob = await cloudSync.downloadPadBackup(file.fileId, progress => {
+          setCloudOperation(padId, {
+            type: "download",
+            progress: progress.percent || 0,
+            text: `Baixando ${progress.percent || 0}%`
+          });
+        });
+
+        const pad = await buildPadFromCloudBlob(blob, file.name);
+        await saveImportedPad(pad, { preserveExistingConfig: false });
+        cloudPadMap.set(pad.id, file);
+        setStatus(`Pad restaurado da nuvem: ${pad.manifest.name}`);
+      } catch (error) {
+        console.error(error);
+        setStatus(`${error.message}. Nao foi possivel restaurar da nuvem.`);
+      } finally {
+        clearCloudOperation(padId);
+      }
+    }
+
+    async function deleteCloudBackup(padId) {
+      const file = cloudPadMap.get(padId);
+      if (!file?.fileId || cloudOperations.has(padId)) return;
+
+      await ensureCloudSignedIn();
+      setCloudOperation(padId, { type: "delete", progress: 0, text: "Excluindo da nuvem" });
+
+      try {
+        await cloudSync.deletePadBackup(file.fileId);
+        cloudPadMap.delete(padId);
+        setStatus("Backup excluido da nuvem.");
+        return true;
+      } catch (error) {
+        console.error(error);
+        setStatus(`${error.message}. Nao foi possivel excluir da nuvem.`);
+        return false;
+      } finally {
+        clearCloudOperation(padId);
+      }
+    }
+
+    async function deleteLocalPad(padId) {
+      const pad = state.pads.find(item => item.id === padId);
+      if (!pad) return;
+
+      await deletePadFromDb(padId);
+
+      if (state.activePadId === padId) {
+        audioEngine.stopAll();
+        state.activePadId = null;
+        state.playingNoteId = null;
+        state.selectedNoteId = null;
+      }
+
+      await loadPads();
+      setStatus(`Pad excluido localmente: ${pad.manifest.name}`);
+    }
+
+    function comparePadVersions(pad, cloudFile) {
+      if (!cloudFile) return "none";
+
+      const localUpdated = Date.parse(pad.manifest?.updatedAt || "");
+      const cloudUpdated = Date.parse(cloudFile.updatedAt || "");
+
+      if (Number.isFinite(localUpdated) && Number.isFinite(cloudUpdated)) {
+        if (localUpdated > cloudUpdated) return "upload";
+        if (cloudUpdated > localUpdated) return "download";
+      }
+
+      if (pad.manifest?.version && cloudFile.version) {
+        if (pad.manifest.version === cloudFile.version) return "synced";
+        return "neutral";
+      }
+
+      return "neutral";
+    }
+
+    function getPadCloudStatus(pad) {
+      const operation = cloudOperations.get(pad.id);
+      if (operation) return { state: "syncing", label: operation.text, operation };
+
+      const cloudFile = cloudPadMap.get(pad.id);
+      const comparison = comparePadVersions(pad, cloudFile);
+
+      if (comparison === "none") return { state: "none", label: "Sem backup na nuvem" };
+      if (comparison === "synced") return { state: "synced", label: "Salvo na nuvem" };
+      if (comparison === "upload") return { state: "upload", label: "Local mais novo" };
+      if (comparison === "download") return { state: "download", label: "Nuvem mais nova" };
+      return { state: "neutral", label: "Backup na nuvem" };
+    }
+
+    function iconSvg(name) {
+      const icons = {
+        cloud: `<svg viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.5 18H8a5 5 0 1 1 1.1-9.88A6 6 0 0 1 20 11.5 3.5 3.5 0 0 1 17.5 18Z"></path></svg>`,
+        upload: `<svg viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4"></path><path d="m7 9 5-5 5 5"></path><path d="M20 16.5V19a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-2.5"></path></svg>`,
+        download: `<svg viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12"></path><path d="m7 11 5 5 5-5"></path><path d="M20 16.5V19a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-2.5"></path></svg>`,
+        trash: `<svg viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16"></path><path d="M10 11v6"></path><path d="M14 11v6"></path><path d="M6 7l1 14h10l1-14"></path><path d="M9 7V4h6v3"></path></svg>`,
+        close: `<svg viewBox="0 0 24 24" fill="none" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12"></path><path d="M18 6 6 18"></path></svg>`,
+        refresh: `<svg viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 0 1-13.66 5.66"></path><path d="M4 12A8 8 0 0 1 17.66 6.34"></path><path d="M17 2v5h5"></path><path d="M7 22v-5H2"></path></svg>`
+      };
+
+      return icons[name] || icons.cloud;
     }
 
     function openDatabase() {
@@ -975,12 +1334,13 @@
       await importZipFile(file);
     }
 
-    async function saveImportedPad(pad) {
+    async function saveImportedPad(pad, options = {}) {
       setStatus("Salvando pad no navegador...");
 
       const existing = state.pads.find(item => item.id === pad.id);
+      const preserveExistingConfig = options.preserveExistingConfig !== false;
 
-      if (existing?.config) {
+      if (preserveExistingConfig && existing?.config) {
         pad.config = { ...DEFAULT_PAD_CONFIG, ...existing.config };
       }
 
@@ -1027,9 +1387,13 @@
         list.appendChild(empty);
       } else {
         for (const pad of state.pads) {
-          const item = document.createElement("button");
-          item.className = `theme-item${pad.id === state.activePadId ? " active" : ""}`;
-          item.type = "button";
+          const item = document.createElement("div");
+          const cloudFile = cloudPadMap.get(pad.id);
+          const cloudStatus = getPadCloudStatus(pad);
+          const operation = cloudOperations.get(pad.id);
+          const busy = Boolean(operation);
+          const hasDeletePanel = pendingDeletePadId === pad.id;
+          item.className = `theme-item pad-item${pad.id === state.activePadId ? " active" : ""}${busy ? " syncing" : ""}`;
           item.dataset.padId = pad.id;
 
           const meta = [
@@ -1039,8 +1403,34 @@
           ].filter(Boolean).join(" · ");
 
           item.innerHTML = `
-            <span class="pad-name">${pad.manifest.name}</span>
-            <span class="pad-meta">${meta || "Sem metadados"}</span>
+            <button class="pad-select" type="button" data-pad-id="${escapeHtml(pad.id)}">
+              <span class="pad-name">${escapeHtml(pad.manifest.name)}</span>
+              <span class="pad-meta">${escapeHtml(meta || "Sem metadados")}</span>
+            </button>
+            <div class="pad-item-tools">
+              <span class="cloud-status cloud-state-${cloudStatus.state}" title="${escapeHtml(cloudStatus.label)}">${iconSvg("cloud")}</span>
+              <button class="pad-icon-button" type="button" data-cloud-action="upload" data-pad-id="${escapeHtml(pad.id)}" aria-label="Salvar backup na nuvem" title="Salvar backup na nuvem" ${busy ? "disabled" : ""}>${iconSvg("upload")}</button>
+              <button class="pad-icon-button" type="button" data-cloud-action="download" data-pad-id="${escapeHtml(pad.id)}" aria-label="Restaurar da nuvem" title="Restaurar da nuvem" ${!cloudFile || busy ? "disabled" : ""}>${iconSvg("download")}</button>
+              <button class="pad-icon-button danger" type="button" data-cloud-action="delete-cloud" data-pad-id="${escapeHtml(pad.id)}" aria-label="Excluir backup da nuvem" title="Excluir backup da nuvem" ${!cloudFile || busy ? "disabled" : ""}>${iconSvg("trash")}</button>
+              <button class="pad-icon-button danger" type="button" data-pad-action="delete" data-pad-id="${escapeHtml(pad.id)}" aria-label="Excluir pad" title="Excluir pad">${iconSvg("close")}</button>
+            </div>
+            ${operation ? `
+              <div class="pad-sync-progress" aria-label="${escapeHtml(operation.text)}">
+                <div class="pad-sync-bar" style="width: ${Math.max(0, Math.min(100, Number(operation.progress) || 0))}%"></div>
+                <span>${escapeHtml(operation.text)}</span>
+              </div>
+            ` : ""}
+            ${hasDeletePanel ? `
+              <div class="delete-panel">
+                <div class="delete-warning">${cloudFile ? "Escolha onde excluir. Excluir da nuvem remove o backup deste pad." : "Este pad nao tem backup na nuvem."}</div>
+                <div class="delete-options">
+                  <button class="menu-button danger" type="button" data-pad-action="delete-local" data-pad-id="${escapeHtml(pad.id)}">Excluir localmente</button>
+                  ${cloudFile ? `<button class="menu-button danger" type="button" data-pad-action="delete-cloud" data-pad-id="${escapeHtml(pad.id)}">Excluir da nuvem</button>` : ""}
+                  ${cloudFile ? `<button class="menu-button danger strong" type="button" data-pad-action="delete-both" data-pad-id="${escapeHtml(pad.id)}">Excluir ambos</button>` : ""}
+                  <button class="menu-button secondary" type="button" data-pad-action="cancel-delete" data-pad-id="${escapeHtml(pad.id)}">Cancelar</button>
+                </div>
+              </div>
+            ` : ""}
           `;
 
           list.appendChild(item);
@@ -1070,13 +1460,47 @@
       `;
       dom.themeMenu.appendChild(linkImport);
 
+      const cloudActions = document.createElement("div");
+      cloudActions.className = "cloud-import-actions";
+      cloudActions.innerHTML = `
+        <button class="menu-button primary" id="importCloudButton" type="button">Importar da nuvem</button>
+        <button class="menu-button secondary" id="refreshCloudButton" type="button" aria-label="Atualizar nuvem" title="Atualizar nuvem">${iconSvg("refresh")}</button>
+      `;
+      dom.themeMenu.appendChild(cloudActions);
+
+      if (cloudImportOpen) {
+        const cloudList = document.createElement("div");
+        cloudList.className = "cloud-import-list";
+
+        if (!cloudState.signedIn) {
+          cloudList.innerHTML = `<div class="cloud-import-empty">Entre com Google para listar backups.</div>`;
+        } else if (!cloudPadMap.size) {
+          cloudList.innerHTML = `<div class="cloud-import-empty">Nenhum backup encontrado na nuvem.</div>`;
+        } else {
+          for (const file of [...cloudPadMap.values()].sort((a, b) => a.padName.localeCompare(b.padName))) {
+            const localExists = state.pads.some(pad => pad.id === file.padId);
+            const operation = cloudOperations.get(file.padId);
+            cloudList.insertAdjacentHTML("beforeend", `
+              <div class="cloud-import-item${operation ? " syncing" : ""}">
+                <div class="cloud-import-copy">
+                  <span class="pad-name">${escapeHtml(file.padName)}</span>
+                  <span class="pad-meta">${escapeHtml([file.version ? `v${file.version}` : "", file.updatedAt, file.size ? formatBytes(file.size) : ""].filter(Boolean).join(" · ") || "Backup na nuvem")}</span>
+                </div>
+                <button class="menu-button ${localExists ? "secondary" : "primary"}" type="button" data-cloud-action="download-file" data-cloud-file-id="${escapeHtml(file.fileId)}">${localExists ? "Restaurar" : "Baixar"}</button>
+              </div>
+            `);
+          }
+        }
+
+        dom.themeMenu.appendChild(cloudList);
+      }
+
       const activeActions = document.createElement("div");
-      activeActions.className = `pad-actions${activePad?.manifest.updateUrl ? "" : " single"}`;
+      activeActions.className = "pad-actions single";
       activeActions.innerHTML = `
         ${activePad?.manifest.updateUrl ? `<button class="menu-button" id="updatePadButton" type="button">Atualizar</button>` : ""}
-        <button class="menu-button danger" id="deletePadButton" type="button">Excluir selecionado</button>
       `;
-      dom.themeMenu.appendChild(activeActions);
+      if (activePad?.manifest.updateUrl) dom.themeMenu.appendChild(activeActions);
     }
 
     function selectPad(padId, options = {}) {
@@ -1105,6 +1529,7 @@
     function closeMenus() {
       dom.themePicker.classList.remove("open");
       dom.settings.classList.remove("open");
+      pendingDeletePadId = null;
     }
 
     function triggerBounce(type) {
@@ -1224,20 +1649,27 @@
       requestRender();
     }
 
+    async function togglePauseActiveNote(noteId) {
+      if (state.playingNoteId !== noteId) return;
+
+      if (audioEngine.current?.paused) {
+        await audioEngine.resume();
+        requestWakeLock();
+      } else {
+        audioEngine.pause();
+      }
+
+      state.selectedNoteId = noteId;
+      requestRender();
+    }
+
     async function toggleNote(noteId) {
       if (!getActivePad() || !getNoteVariations(noteId).length) return;
 
       const activeNoteId = state.playingNoteId;
 
       if (activeNoteId === noteId) {
-        if (audioEngine.current?.paused) {
-          await audioEngine.resume();
-        } else {
-          audioEngine.pause();
-        }
-
-        state.selectedNoteId = noteId;
-        requestRender();
+        stopNote(noteId);
         return;
       }
 
@@ -1308,7 +1740,7 @@
           if (!activeGesture) return;
 
           activeGesture.longPressTriggered = true;
-          stopNote(noteId);
+          togglePauseActiveNote(noteId);
         }, LONG_PRESS_MS);
       }
 
@@ -1394,6 +1826,24 @@
       dom.themeMenu.addEventListener("click", onThemeMenuClick);
       dom.settingsButton.addEventListener("click", onSettingsClick);
       dom.settingsMenu.addEventListener("click", event => event.stopPropagation());
+      dom.googleSignInButton.addEventListener("click", async () => {
+        try {
+          await ensureCloudSignedIn();
+          await refreshCloudPads();
+          setStatus("Google Drive conectado.");
+        } catch (error) {
+          console.error(error);
+          setStatus(error.message);
+        }
+      });
+      dom.googleSignOutButton.addEventListener("click", async () => {
+        if (!cloudSync) return;
+        await cloudSync.signOut();
+        cloudPadMap = new Map();
+        cloudImportOpen = false;
+        renderThemeMenu();
+        setStatus("Google Drive desconectado.");
+      });
       dom.notationToggle.addEventListener("click", toggleNotation);
 
       dom.stopOnThemeChange.addEventListener("click", () => {
@@ -1546,18 +1996,97 @@
       });
     }
 
+    function findCloudFileById(fileId) {
+      return [...cloudPadMap.values()].find(file => file.fileId === fileId) || null;
+    }
+
+    async function handleCloudAction(button) {
+      const action = button.dataset.cloudAction;
+      const padId = button.dataset.padId;
+
+      if (action === "upload") {
+        await uploadPadToCloud(padId);
+        return;
+      }
+
+      if (action === "download") {
+        const file = cloudPadMap.get(padId);
+        if (file) await restoreCloudPad(file);
+        return;
+      }
+
+      if (action === "download-file") {
+        const file = findCloudFileById(button.dataset.cloudFileId);
+        if (file) await restoreCloudPad(file);
+        return;
+      }
+
+      if (action === "delete-cloud") {
+        pendingDeletePadId = padId;
+        renderThemeMenu();
+      }
+    }
+
+    async function handlePadAction(button) {
+      const action = button.dataset.padAction;
+      const padId = button.dataset.padId;
+
+      if (action === "delete") {
+        pendingDeletePadId = pendingDeletePadId === padId ? null : padId;
+        renderThemeMenu();
+        return;
+      }
+
+      if (action === "cancel-delete") {
+        pendingDeletePadId = null;
+        renderThemeMenu();
+        return;
+      }
+
+      if (action === "delete-local") {
+        pendingDeletePadId = null;
+        await deleteLocalPad(padId);
+        return;
+      }
+
+      if (action === "delete-cloud") {
+        pendingDeletePadId = null;
+        await deleteCloudBackup(padId);
+        return;
+      }
+
+      if (action === "delete-both") {
+        pendingDeletePadId = null;
+        const deletedCloud = await deleteCloudBackup(padId);
+        if (deletedCloud) await deleteLocalPad(padId);
+      }
+    }
+
     async function onThemeMenuClick(event) {
       event.stopPropagation();
 
-      const padItem = event.target.closest(".theme-item");
+      const padSelect = event.target.closest(".pad-select");
+      const cloudAction = event.target.closest("[data-cloud-action]");
+      const padAction = event.target.closest("[data-pad-action]");
       const importZip = event.target.closest("#importZipButton");
       const importFolder = event.target.closest("#importFolderButton");
       const importLink = event.target.closest("#importLinkButton");
+      const importCloud = event.target.closest("#importCloudButton");
+      const refreshCloud = event.target.closest("#refreshCloudButton");
       const updatePad = event.target.closest("#updatePadButton");
-      const deleteSelected = event.target.closest("#deletePadButton");
 
-      if (padItem?.dataset.padId) {
-        selectPad(padItem.dataset.padId);
+      if (cloudAction) {
+        await handleCloudAction(cloudAction);
+        return;
+      }
+
+      if (padAction) {
+        await handlePadAction(padAction);
+        return;
+      }
+
+      if (padSelect?.dataset.padId) {
+        selectPad(padSelect.dataset.padId);
         return;
       }
 
@@ -1584,6 +2113,19 @@
         return;
       }
 
+      if (importCloud || refreshCloud) {
+        try {
+          cloudImportOpen = true;
+          await refreshCloudPads();
+          setStatus("Lista da nuvem atualizada.");
+        } catch (error) {
+          console.error(error);
+          setStatus(error.message);
+          renderThemeMenu();
+        }
+        return;
+      }
+
       if (updatePad) {
         const pad = getActivePad();
         if (!pad?.manifest.updateUrl) return;
@@ -1596,10 +2138,6 @@
         }
 
         return;
-      }
-
-      if (deleteSelected) {
-        await deleteSelectedPad();
       }
     }
 
@@ -1638,8 +2176,10 @@
       applyPadConfig(DEFAULT_PAD_CONFIG);
       applyGlobalConfig(DEFAULT_GLOBAL_CONFIG);
       renderAppInfo(DEFAULT_APP_INFO);
+      renderCloudProfile();
       renderThemeMenu();
       loadAppInfo().then(renderAppInfo);
+      initCloudSync();
 
       try {
         db = await openDatabase();

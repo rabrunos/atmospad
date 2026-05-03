@@ -34,6 +34,21 @@ http://localhost:8000
 
 Suba estes arquivos para o repositório e publique a branch/pasta escolhida no GitHub Pages.
 
+## Backup no Google Drive
+
+O backup em nuvem e opcional. O app continua funcionando localmente sem login.
+
+Para ativar Google Drive:
+
+1. Crie um OAuth Client ID do tipo Web application no Google Cloud Console.
+2. Adicione a origem do GitHub Pages em Authorized JavaScript origins.
+3. Copie o Client ID publico para `assets/cloud-config.json`.
+4. Mantenha o escopo padrao `https://www.googleapis.com/auth/drive.appdata`.
+
+O AtmosPad usa a pasta privada `appDataFolder` do Drive. Cada pad e salvo como um arquivo `atmospad-pad-<pad-id>.atmospad.zip` contendo `pad.json`, `config.json` e os arquivos de audio do pad.
+
+`googleProfileScopes` pode ficar vazio para pedir apenas acesso a appData. Se quiser mostrar nome/foto do perfil Google, configure um escopo de perfil apropriado no mesmo arquivo.
+
 ## Formato do pacote de pad
 
 O ZIP deve conter uma pasta com:
