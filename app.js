@@ -92,6 +92,7 @@
 
     let db = null;
     let wakeLock = null;
+    let wakeLockRetryTimer = 0;
     let renderFrame = 0;
     let bounceType = null;
     let bouncePulse = 0;
@@ -1080,18 +1081,38 @@
 
     async function requestWakeLock() {
       if (wakeLock || !state.keepScreenAwake || !("wakeLock" in navigator)) return;
+      window.clearTimeout(wakeLockRetryTimer);
 
       try {
         wakeLock = await navigator.wakeLock.request("screen");
         wakeLock.addEventListener("release", () => {
           wakeLock = null;
+
+          if (state.keepScreenAwake && document.visibilityState === "visible") {
+            scheduleWakeLockRetry(250);
+          }
         }, { once: true });
       } catch {
         wakeLock = null;
+        scheduleWakeLockRetry();
       }
     }
 
+    function scheduleWakeLockRetry(delay = 15000) {
+      window.clearTimeout(wakeLockRetryTimer);
+
+      if (!state.keepScreenAwake || document.visibilityState !== "visible" || !("wakeLock" in navigator)) return;
+
+      wakeLockRetryTimer = window.setTimeout(() => {
+        wakeLockRetryTimer = 0;
+        requestWakeLock();
+      }, delay);
+    }
+
     async function releaseWakeLock() {
+      window.clearTimeout(wakeLockRetryTimer);
+      wakeLockRetryTimer = 0;
+
       if (!wakeLock) return;
 
       try {
@@ -1985,6 +2006,14 @@
       document.addEventListener("click", closeMenus);
 
       document.addEventListener("visibilitychange", () => {
+        updateWakeLock();
+      });
+
+      window.addEventListener("focus", () => {
+        updateWakeLock();
+      });
+
+      window.addEventListener("pageshow", () => {
         updateWakeLock();
       });
 
