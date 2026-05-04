@@ -34,7 +34,8 @@
     const DEFAULT_PAD_CONFIG = {
       stopOnThemeChange: true,
       resetVariationOnLeave: false,
-      loopFadeSeconds: 0
+      loopFadeSeconds: 0,
+      noteSwitchFadeSeconds: 0
     };
 
     const notes = [
@@ -73,6 +74,7 @@
       stopOnThemeChange: DEFAULT_PAD_CONFIG.stopOnThemeChange,
       resetVariationOnLeave: DEFAULT_PAD_CONFIG.resetVariationOnLeave,
       loopFadeSeconds: DEFAULT_PAD_CONFIG.loopFadeSeconds,
+      noteSwitchFadeSeconds: DEFAULT_PAD_CONFIG.noteSwitchFadeSeconds,
       volume: DEFAULT_GLOBAL_CONFIG.volume,
       showVolumeControl: DEFAULT_GLOBAL_CONFIG.showVolumeControl,
       showProgressControl: DEFAULT_GLOBAL_CONFIG.showProgressControl,
@@ -116,17 +118,48 @@
 
     const audioEngine = {
       current: null,
+      noteSwitchFade: null,
 
       async play(noteId, variationIndex) {
         const audioFile = getAudioFile(noteId, variationIndex);
         if (!audioFile?.blob) return false;
 
-        this.stopAll();
+        const noteSwitchFadeSeconds = this.normalizeFade(state.noteSwitchFadeSeconds);
+        const shouldFade = noteSwitchFadeSeconds > 0
+          && this.current
+          && !this.current.paused
+          && !this.current.stopping
+          && this.current.noteId !== noteId;
+
+        let fadeOutAudio = null;
+        let fadeOutUrl = null;
+
+        if (shouldFade) {
+          this.clearNoteSwitchFade();
+          const old = this.current;
+          this.clearLoopTimer();
+          this.clearFadeTimer();
+
+          if (old.nextAudio) {
+            old.nextAudio.pause();
+            old.nextAudio.src = "";
+            old.nextAudio = null;
+          }
+
+          old.isCrossfading = false;
+          fadeOutAudio = old.activeAudio;
+          fadeOutUrl = old.url;
+          old.stopping = true;
+          this.current = null;
+          stopProgressTimer();
+        } else {
+          this.stopAll();
+        }
 
         const url = URL.createObjectURL(audioFile.blob);
         const fadeSeconds = this.normalizeFade(state.loopFadeSeconds);
         const token = Symbol("audio-loop");
-        const primary = this.createAudio(url, state.volume);
+        const primary = this.createAudio(url, shouldFade ? 0 : state.volume);
 
         this.current = {
           token,
@@ -151,10 +184,19 @@
             this.scheduleLoop();
           }
 
+          if (shouldFade) {
+            this.startNoteSwitchFade(fadeOutAudio, fadeOutUrl, noteSwitchFadeSeconds, token);
+          }
+
           startProgressTimer();
           return true;
         } catch {
           URL.revokeObjectURL(url);
+          if (fadeOutAudio) {
+            fadeOutAudio.pause();
+            fadeOutAudio.src = "";
+            URL.revokeObjectURL(fadeOutUrl);
+          }
           this.current = null;
           setStatus("O navegador bloqueou o áudio. Toque novamente no pad.");
           return false;
@@ -177,7 +219,7 @@
         state.volume = clamp(Number(volume) || 0, 0, 1);
 
         const current = this.current;
-        if (!current || current.isCrossfading) return;
+        if (!current || current.isCrossfading || this.noteSwitchFade) return;
 
         current.activeAudio.volume = state.volume;
       },
@@ -200,7 +242,9 @@
 
         current.isCrossfading = false;
         current.activeAudio.loop = current.fadeSeconds <= 0;
-        current.activeAudio.volume = state.volume;
+        if (!this.noteSwitchFade) {
+          current.activeAudio.volume = state.volume;
+        }
 
         if (!current.paused && current.fadeSeconds > 0) {
           this.scheduleLoop();
@@ -303,6 +347,14 @@
         this.clearFadeTimer();
         stopProgressTimer();
 
+        const nsf = this.noteSwitchFade;
+        if (nsf) {
+          this.clearNoteSwitchFade();
+          nsf.fromAudio.pause();
+          nsf.fromAudio.src = "";
+          URL.revokeObjectURL(nsf.fromUrl);
+        }
+
         if (current.nextAudio) {
           current.nextAudio.pause();
           current.nextAudio.src = "";
@@ -348,6 +400,15 @@
         this.clearLoopTimer();
         this.clearFadeTimer();
 
+        const nsf = this.noteSwitchFade;
+        if (nsf) {
+          this.clearNoteSwitchFade();
+          nsf.fromAudio.pause();
+          nsf.fromAudio.src = "";
+          URL.revokeObjectURL(nsf.fromUrl);
+          audio.volume = state.volume;
+        }
+
         if (current.nextAudio) {
           current.nextAudio.pause();
           current.nextAudio.src = "";
@@ -373,6 +434,14 @@
       },
 
       stopAll() {
+        const nsf = this.noteSwitchFade;
+        if (nsf) {
+          this.clearNoteSwitchFade();
+          nsf.fromAudio.pause();
+          nsf.fromAudio.src = "";
+          URL.revokeObjectURL(nsf.fromUrl);
+        }
+
         const current = this.current;
         if (!current) return;
 
@@ -404,6 +473,50 @@
         if (!current?.fadeTimer) return;
         window.clearInterval(current.fadeTimer);
         current.fadeTimer = 0;
+      },
+
+      startNoteSwitchFade(fromAudio, fromUrl, fadeSeconds, newToken) {
+        const start = performance.now();
+        const durationMs = fadeSeconds * 1000;
+
+        this.noteSwitchFade = {
+          fromAudio,
+          fromUrl,
+          timer: window.setInterval(() => {
+            const current = this.current;
+            if (!current || current.token !== newToken || current.stopping || current.paused) {
+              this.clearNoteSwitchFade();
+              fromAudio.pause();
+              fromAudio.src = "";
+              URL.revokeObjectURL(fromUrl);
+              return;
+            }
+
+            const progress = clamp((performance.now() - start) / durationMs, 0, 1);
+            const master = state.volume;
+            fromAudio.volume = (1 - progress) * master;
+            current.activeAudio.volume = progress * master;
+
+            if (progress < 1) return;
+
+            this.clearNoteSwitchFade();
+            fromAudio.pause();
+            fromAudio.src = "";
+            URL.revokeObjectURL(fromUrl);
+            current.activeAudio.volume = master;
+          }, 50)
+        };
+      },
+
+      clearNoteSwitchFade() {
+        const nsf = this.noteSwitchFade;
+        if (!nsf) return;
+        window.clearInterval(nsf.timer);
+        this.noteSwitchFade = null;
+      },
+
+      setNoteSwitchFade(seconds) {
+        state.noteSwitchFadeSeconds = this.normalizeFade(seconds);
       }
     };
 
@@ -431,6 +544,8 @@
         resetVariationOnLeave: document.getElementById("resetVariationOnLeave"),
         loopFadeSeconds: document.getElementById("loopFadeSeconds"),
         loopFadeValue: document.getElementById("loopFadeValue"),
+        noteSwitchFadeSeconds: document.getElementById("noteSwitchFadeSeconds"),
+        noteSwitchFadeValue: document.getElementById("noteSwitchFadeValue"),
         showVolumeControl: document.getElementById("showVolumeControl"),
         showProgressControl: document.getElementById("showProgressControl"),
         keepScreenAwake: document.getElementById("keepScreenAwake"),
@@ -449,6 +564,7 @@
         statusLine: document.getElementById("statusLine"),
         zipInput: document.getElementById("zipInput"),
         folderInput: document.getElementById("folderInput"),
+        menuBackdrop: document.getElementById("menuBackdrop"),
         toast: document.getElementById("toast")
       });
     }
@@ -706,6 +822,7 @@
             stopOnThemeChange: config.stopOnThemeChange ?? DEFAULT_PAD_CONFIG.stopOnThemeChange,
             resetVariationOnLeave: config.resetVariationOnLeave ?? DEFAULT_PAD_CONFIG.resetVariationOnLeave,
             loopFadeSeconds: config.loopFadeSeconds ?? DEFAULT_PAD_CONFIG.loopFadeSeconds,
+            noteSwitchFadeSeconds: config.noteSwitchFadeSeconds ?? DEFAULT_PAD_CONFIG.noteSwitchFadeSeconds,
             variationByNote: normalizeVariationByNote(pad, config.variationByNote)
           };
         } catch {
@@ -985,7 +1102,8 @@
       return {
         stopOnThemeChange: state.stopOnThemeChange,
         resetVariationOnLeave: state.resetVariationOnLeave,
-        loopFadeSeconds: state.loopFadeSeconds
+        loopFadeSeconds: state.loopFadeSeconds,
+        noteSwitchFadeSeconds: state.noteSwitchFadeSeconds
       };
     }
 
@@ -1014,11 +1132,14 @@
       state.stopOnThemeChange = Boolean(merged.stopOnThemeChange);
       state.resetVariationOnLeave = Boolean(merged.resetVariationOnLeave);
       state.loopFadeSeconds = clamp(Number(merged.loopFadeSeconds) || 0, 0, 30);
+      state.noteSwitchFadeSeconds = clamp(Number(merged.noteSwitchFadeSeconds) || 0, 0, 30);
 
       updateSwitch(dom.stopOnThemeChange, state.stopOnThemeChange);
       updateSwitch(dom.resetVariationOnLeave, state.resetVariationOnLeave);
       dom.loopFadeSeconds.value = String(state.loopFadeSeconds);
       dom.loopFadeValue.textContent = `${state.loopFadeSeconds.toFixed(state.loopFadeSeconds % 1 ? 1 : 0)}s`;
+      dom.noteSwitchFadeSeconds.value = String(state.noteSwitchFadeSeconds);
+      dom.noteSwitchFadeValue.textContent = `${state.noteSwitchFadeSeconds.toFixed(state.noteSwitchFadeSeconds % 1 ? 1 : 0)}s`;
       audioEngine.setLoopFade(state.loopFadeSeconds);
     }
 
@@ -1611,6 +1732,7 @@
     function closeMenus() {
       dom.themePicker.classList.remove("open");
       dom.settings.classList.remove("open");
+      dom.menuBackdrop.classList.remove("active");
       pendingDeletePadId = null;
     }
 
@@ -1894,6 +2016,7 @@
         dom.settings.classList.remove("open");
         renderThemeMenu();
         dom.themePicker.classList.toggle("open");
+        dom.menuBackdrop.classList.toggle("active", dom.themePicker.classList.contains("open"));
       });
 
       dom.themeMenu.addEventListener("click", onThemeMenuClick);
@@ -1937,6 +2060,11 @@
       dom.loopFadeSeconds.addEventListener("input", () => {
         audioEngine.setLoopFade(Number(dom.loopFadeSeconds.value) || 0);
         dom.loopFadeValue.textContent = `${state.loopFadeSeconds.toFixed(state.loopFadeSeconds % 1 ? 1 : 0)}s`;
+      });
+
+      dom.noteSwitchFadeSeconds.addEventListener("input", () => {
+        audioEngine.setNoteSwitchFade(Number(dom.noteSwitchFadeSeconds.value) || 0);
+        dom.noteSwitchFadeValue.textContent = `${state.noteSwitchFadeSeconds.toFixed(state.noteSwitchFadeSeconds % 1 ? 1 : 0)}s`;
       });
 
       dom.volumeSlider.addEventListener("input", () => {
@@ -2058,6 +2186,11 @@
           console.error(error);
           setStatus(error.message);
         }
+      });
+
+      dom.menuBackdrop.addEventListener("click", event => {
+        event.stopPropagation();
+        closeMenus();
       });
 
       document.addEventListener("click", closeMenus);
@@ -2231,6 +2364,7 @@
       event.stopPropagation();
       dom.themePicker.classList.remove("open");
       dom.settings.classList.toggle("open");
+      dom.menuBackdrop.classList.toggle("active", dom.settings.classList.contains("open"));
     }
 
     async function saveConfigForPad(padId, config) {

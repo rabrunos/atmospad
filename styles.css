@@ -109,7 +109,7 @@
 
     .header {
       position: relative;
-      z-index: 50;
+      z-index: 100;
       height: var(--header-height);
       display: grid;
       grid-template-columns: minmax(0, 1fr) auto auto auto;
@@ -247,6 +247,20 @@
     @keyframes menuIn {
       from { opacity: 0; transform: translateY(-4px) scale(.98); }
       to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    .menu-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 75;
+      display: none;
+      background: transparent;
+      pointer-events: none;
+    }
+
+    .menu-backdrop.active {
+      display: block;
+      pointer-events: auto;
     }
 
     .theme-menu {

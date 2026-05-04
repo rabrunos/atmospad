@@ -13,6 +13,8 @@
 
 <body>
   <main class="app">
+    <div class="menu-backdrop" id="menuBackdrop"></div>
+
     <header class="header">
       <div class="brand">
         <span class="brand-mark" aria-hidden="true"><img src="./assets/icon.svg" alt="" /></span>
@@ -108,6 +110,13 @@
                 <span class="range-value" id="loopFadeValue">0s</span>
               </div>
               <input class="range-input" id="loopFadeSeconds" type="range" min="0" max="30" step="0.5" value="0" />
+            </div>
+            <div class="range-row">
+              <div class="range-head">
+                <span>Fade ao trocar nota</span>
+                <span class="range-value" id="noteSwitchFadeValue">0s</span>
+              </div>
+              <input class="range-input" id="noteSwitchFadeSeconds" type="range" min="0" max="30" step="0.5" value="0" />
             </div>
           </div>
 
