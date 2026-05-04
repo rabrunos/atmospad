@@ -569,6 +569,7 @@
         appGithubRow: document.getElementById("appGithubRow"),
         appGithub: document.getElementById("appGithub"),
         statusLine: document.getElementById("statusLine"),
+        offlineStatus: document.getElementById("offlineStatus"),
         zipInput: document.getElementById("zipInput"),
         folderInput: document.getElementById("folderInput"),
         menuBackdrop: document.getElementById("menuBackdrop"),
@@ -638,6 +639,25 @@
       if (text) {
         setStatus.timeoutId = window.setTimeout(() => dom.toast.classList.remove("show"), 4200);
       }
+    }
+
+    function updateConnectivityUi(isOnline) {
+      dom.offlineStatus.classList.toggle("hidden", isOnline);
+      dom.settingsButton.classList.toggle("offline-dot", !isOnline);
+    }
+
+    function initConnectivity() {
+      updateConnectivityUi(navigator.onLine);
+
+      window.addEventListener("online", () => {
+        updateConnectivityUi(true);
+        setStatus("Conexao restaurada.");
+      });
+
+      window.addEventListener("offline", () => {
+        updateConnectivityUi(false);
+        setStatus("Voce esta offline. Pads locais continuam funcionando.");
+      });
     }
 
     function createExternalLink(text, url) {
@@ -1544,6 +1564,11 @@
 
     async function importZipLink(url) {
       if (!url) return;
+
+      if (!navigator.onLine) {
+        setStatus("Voce esta offline. Importe um ZIP local ou reconecte para importar por link.");
+        return;
+      }
 
       setStatus("Baixando ZIP...");
       const response = await fetch(url, { mode: "cors" });
@@ -2553,6 +2578,7 @@
 
       setupMediaSessionHandlers();
       updateWakeLock();
+      initConnectivity();
     }
 
     init();

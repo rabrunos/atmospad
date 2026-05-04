@@ -195,6 +195,7 @@
     }
 
     .icon-button {
+      position: relative;
       width: clamp(38px, 7dvh, 48px);
       display: grid;
       place-items: center;
@@ -801,6 +802,43 @@
       color: rgba(255,255,255,.58);
       font-size: .78rem;
       line-height: 1.35;
+    }
+
+    .offline-status {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      padding: 10px 12px;
+      background: rgba(251, 146, 60, .07);
+      border: 1px solid rgba(251, 146, 60, .22);
+      border-radius: 8px;
+      color: rgba(251, 146, 60, .9);
+      font-size: .78rem;
+      line-height: 1.4;
+    }
+
+    .offline-status.hidden {
+      display: none;
+    }
+
+    .offline-status svg {
+      width: 15px;
+      height: 15px;
+      flex-shrink: 0;
+      margin-top: 1px;
+      stroke: currentColor;
+    }
+
+    .icon-button.offline-dot::after {
+      content: "";
+      position: absolute;
+      top: 7px;
+      right: 7px;
+      width: 7px;
+      height: 7px;
+      background: rgb(251, 146, 60);
+      border-radius: 50%;
+      border: 2px solid #080914;
     }
 
     .toast {
