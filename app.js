@@ -1751,6 +1751,7 @@
       closeMenus();
       renderThemeMenu();
       requestRender();
+      updateMediaSession();
     }
 
     function closeMenus() {
@@ -1865,6 +1866,7 @@
       state.playingNoteId = null;
       state.selectedNoteId = null;
       requestRender();
+      updateMediaSession();
     }
 
     async function togglePauseActiveNote(noteId) {
@@ -1879,6 +1881,7 @@
 
       state.selectedNoteId = noteId;
       requestRender();
+      updateMediaSession();
     }
 
     async function toggleNote(noteId) {
@@ -1902,6 +1905,7 @@
         state.playingNoteId = null;
         state.selectedNoteId = null;
         requestRender();
+        updateMediaSession();
         return;
       }
 
@@ -1909,6 +1913,7 @@
       state.selectedNoteId = noteId;
       requestWakeLock();
       requestRender();
+      updateMediaSession();
     }
 
     async function changeActiveVariation(direction) {
@@ -1938,6 +1943,86 @@
       triggerBounce(BOUNCE_VARIATION);
       requestWakeLock();
       requestRender();
+      updateMediaSession();
+    }
+
+    function navigateNote(direction) {
+      const available = notes.filter(note => getNoteVariations(note.id).length > 0);
+      if (!available.length) return;
+
+      const activeNoteId = state.playingNoteId || state.selectedNoteId;
+
+      if (!activeNoteId) {
+        toggleNote(direction > 0 ? available[0].id : available[available.length - 1].id);
+        return;
+      }
+
+      const currentIdx = available.findIndex(n => n.id === activeNoteId);
+      let nextIdx = (currentIdx === -1 ? 0 : currentIdx) + direction;
+      if (nextIdx < 0) nextIdx = available.length - 1;
+      if (nextIdx >= available.length) nextIdx = 0;
+
+      const target = available[nextIdx];
+      if (target.id !== activeNoteId) toggleNote(target.id);
+    }
+
+    function updateMediaSession() {
+      if (!("mediaSession" in navigator)) return;
+
+      const ms = navigator.mediaSession;
+      const activeNoteId = state.playingNoteId || state.selectedNoteId;
+
+      if (!activeNoteId) {
+        ms.playbackState = "none";
+        ms.metadata = null;
+        return;
+      }
+
+      const pad = getActivePad();
+      const note = notes.find(n => n.id === activeNoteId);
+      const { variationName } = getVariationData(activeNoteId);
+
+      const title = variationName
+        ? `${noteLabel(note)} – ${variationName}`
+        : noteLabel(note);
+
+      ms.metadata = new MediaMetadata({
+        title,
+        artist: pad?.manifest.creator || DEFAULT_APP_INFO.creator,
+        album: pad?.manifest.name || "AtmosPad",
+        artwork: [{ src: "./assets/icon.svg", type: "image/svg+xml", sizes: "any" }]
+      });
+
+      ms.playbackState = audioEngine.current?.paused ? "paused" : "playing";
+    }
+
+    function setupMediaSessionHandlers() {
+      if (!("mediaSession" in navigator)) return;
+
+      const ms = navigator.mediaSession;
+      const trySet = (action, fn) => {
+        try { ms.setActionHandler(action, fn); } catch {}
+      };
+
+      trySet("play", () => {
+        const id = state.playingNoteId || state.selectedNoteId;
+        if (id && audioEngine.current?.paused) togglePauseActiveNote(id);
+      });
+
+      trySet("pause", () => {
+        if (state.playingNoteId) togglePauseActiveNote(state.playingNoteId);
+      });
+
+      trySet("stop", () => {
+        const id = state.playingNoteId || state.selectedNoteId;
+        if (id) stopNote(id);
+      });
+
+      trySet("previoustrack", () => navigateNote(-1));
+      trySet("nexttrack", () => navigateNote(1));
+
+      trySet("seekbackward", () => changeActiveVariation(-1));
+      trySet("seekforward", () => changeActiveVariation(1));
     }
 
     function startGesture(event) {
@@ -2466,6 +2551,7 @@
         requestRender();
       }
 
+      setupMediaSessionHandlers();
       updateWakeLock();
     }
 
