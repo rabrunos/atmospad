@@ -44,7 +44,7 @@ self.addEventListener("fetch", event => {
   if (ext === "zip" || ["mp3", "wav", "ogg", "m4a", "aac", "flac", "webm"].includes(ext)) return;
 
   // Network-first for app-info.json so the version shown is always current when online
-  if (url.pathname.endsWith("/assets/app-info.json")) {
+  if (url.pathname.endsWith("/assets/data/app-info.json")) {
     event.respondWith(
       fetch(request)
         .then(response => {

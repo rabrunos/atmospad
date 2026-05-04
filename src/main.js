@@ -18,8 +18,8 @@
       name: "AtmosPad",
       creator: "Rafael Bruno",
       creatorUrl: "",
-      version: "0.5.0",
-      updatedAt: "2026-05-03",
+      version: "0.6.1",
+      updatedAt: "2026-05-04",
       githubUrl: ""
     };
 
