@@ -213,6 +213,11 @@
 
   <div class="toast" id="toast"></div>
 
+  <script>
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("./sw.js");
+    }
+  </script>
   <script src="./cloud-sync.js" defer></script>
   <script src="./app.js" defer></script>
 </body>
