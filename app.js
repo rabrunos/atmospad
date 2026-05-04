@@ -29,7 +29,8 @@
       showVolumeControl: true,
       showProgressControl: false,
       keepScreenAwake: true,
-      animateActivePad: false
+      animateActivePad: false,
+      swipeVariation: true
     };
 
     const DEFAULT_PAD_CONFIG = {
@@ -81,6 +82,7 @@
       showProgressControl: DEFAULT_GLOBAL_CONFIG.showProgressControl,
       keepScreenAwake: DEFAULT_GLOBAL_CONFIG.keepScreenAwake,
       animateActivePad: DEFAULT_GLOBAL_CONFIG.animateActivePad,
+      swipeVariation: DEFAULT_GLOBAL_CONFIG.swipeVariation,
       selectedNoteId: null,
       playingNoteId: null,
       variationByNote: Object.fromEntries(notes.map(note => [note.id, 0])),
@@ -552,6 +554,7 @@
         showProgressControl: document.getElementById("showProgressControl"),
         keepScreenAwake: document.getElementById("keepScreenAwake"),
         animateActivePad: document.getElementById("animateActivePad"),
+        swipeVariation: document.getElementById("swipeVariation"),
         volumeStrip: document.getElementById("volumeStrip"),
         volumeSlider: document.getElementById("volumeSlider"),
         progressStrip: document.getElementById("progressStrip"),
@@ -1098,7 +1101,8 @@
         showVolumeControl: state.showVolumeControl,
         showProgressControl: state.showProgressControl,
         keepScreenAwake: state.keepScreenAwake,
-        animateActivePad: state.animateActivePad
+        animateActivePad: state.animateActivePad,
+        swipeVariation: state.swipeVariation
       };
     }
 
@@ -1119,6 +1123,7 @@
       state.showProgressControl = Boolean(merged.showProgressControl);
       state.keepScreenAwake = Boolean(merged.keepScreenAwake);
       state.animateActivePad = Boolean(merged.animateActivePad);
+      state.swipeVariation = Boolean(merged.swipeVariation);
 
       dom.sharpOption.classList.toggle("active", state.notation === "sharp");
       dom.flatOption.classList.toggle("active", state.notation === "flat");
@@ -1126,6 +1131,7 @@
       updateSwitch(dom.showProgressControl, state.showProgressControl);
       updateSwitch(dom.keepScreenAwake, state.keepScreenAwake);
       updateSwitch(dom.animateActivePad, state.animateActivePad);
+      updateSwitch(dom.swipeVariation, state.swipeVariation);
       updateVolumeUI();
       updateProgressVisibility();
       updateAnimateActivePad();
@@ -1967,7 +1973,7 @@
       const absX = Math.abs(dx);
       const distance = Math.hypot(dx, dy);
       const hasActiveNote = Boolean(state.playingNoteId || state.selectedNoteId);
-      const isSwipe = hasActiveNote && distance > SWIPE_TOTAL_DISTANCE && absX > SWIPE_MIN_HORIZONTAL;
+      const isSwipe = state.swipeVariation && hasActiveNote && distance > SWIPE_TOTAL_DISTANCE && absX > SWIPE_MIN_HORIZONTAL;
       const isTap = !isSwipe && distance < TAP_DISTANCE && Boolean(gesture.noteId);
 
       if (isSwipe) {
@@ -2132,6 +2138,12 @@
         state.animateActivePad = !state.animateActivePad;
         updateSwitch(dom.animateActivePad, state.animateActivePad);
         updateAnimateActivePad();
+        scheduleGlobalSave();
+      });
+
+      dom.swipeVariation.addEventListener("click", () => {
+        state.swipeVariation = !state.swipeVariation;
+        updateSwitch(dom.swipeVariation, state.swipeVariation);
         scheduleGlobalSave();
       });
 
