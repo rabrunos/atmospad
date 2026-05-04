@@ -532,6 +532,7 @@
         themeButton: document.getElementById("themeButton"),
         themeMenu: document.getElementById("themeMenu"),
         settings: document.getElementById("settings"),
+        wakeButton: document.getElementById("wakeButton"),
         fullscreenButton: document.getElementById("fullscreenButton"),
         settingsButton: document.getElementById("settingsButton"),
         settingsMenu: document.getElementById("settingsMenu"),
@@ -1137,11 +1138,17 @@
       updateAnimateActivePad();
       audioEngine.setVolume(state.volume);
       updateWakeLock();
+      updateWakeButton();
       requestRender();
     }
 
     function updateAnimateActivePad() {
       dom.body.classList.toggle("animate-active-pad", state.animateActivePad);
+    }
+
+    function updateWakeButton() {
+      dom.wakeButton.classList.toggle("active", state.keepScreenAwake);
+      dom.wakeButton.setAttribute("aria-label", state.keepScreenAwake ? "Desativar manter tela acesa" : "Ativar manter tela acesa");
     }
 
     function applyPadConfig(config = DEFAULT_PAD_CONFIG) {
@@ -2130,6 +2137,7 @@
       dom.keepScreenAwake.addEventListener("click", () => {
         state.keepScreenAwake = !state.keepScreenAwake;
         updateSwitch(dom.keepScreenAwake, state.keepScreenAwake);
+        updateWakeButton();
         updateWakeLock();
         scheduleGlobalSave();
       });
@@ -2144,6 +2152,15 @@
       dom.swipeVariation.addEventListener("click", () => {
         state.swipeVariation = !state.swipeVariation;
         updateSwitch(dom.swipeVariation, state.swipeVariation);
+        scheduleGlobalSave();
+      });
+
+      dom.wakeButton.addEventListener("click", event => {
+        event.stopPropagation();
+        state.keepScreenAwake = !state.keepScreenAwake;
+        updateSwitch(dom.keepScreenAwake, state.keepScreenAwake);
+        updateWakeButton();
+        updateWakeLock();
         scheduleGlobalSave();
       });
 

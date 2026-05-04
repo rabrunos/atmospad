@@ -112,7 +112,7 @@
       z-index: 100;
       height: var(--header-height);
       display: grid;
-      grid-template-columns: minmax(0, 1fr) auto auto auto;
+      grid-template-columns: minmax(0, 1fr) auto auto auto auto;
       align-items: center;
       gap: 8px;
       isolation: isolate;
@@ -207,6 +207,12 @@
       height: 1.18em;
       display: block;
       stroke: currentColor;
+    }
+
+    #wakeButton.active {
+      color: #fbbf24;
+      border-color: rgba(251, 191, 36, .3);
+      background: rgba(251, 191, 36, .1);
     }
 
     .menu {
