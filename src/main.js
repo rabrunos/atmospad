@@ -1,4 +1,4 @@
-    "use strict";
+    import { AtmosPadCloudSync } from "./cloud/cloud-sync.js";
 
     const SWIPE_TOTAL_DISTANCE = 46;
     const SWIPE_MIN_HORIZONTAL = 10;
@@ -10,8 +10,8 @@
     const DB_VERSION = 3;
     const PAD_STORE = "pads";
     const SETTINGS_STORE = "settings";
-    const APP_INFO_URL = "./assets/app-info.json";
-    const CLOUD_CONFIG_URL = "./assets/cloud-config.json";
+    const APP_INFO_URL = "./assets/data/app-info.json";
+    const CLOUD_CONFIG_URL = "./assets/data/cloud-config.json";
     const AUDIO_EXTENSIONS = new Set(["mp3", "wav", "ogg", "m4a", "aac", "flac", "webm"]);
 
     const DEFAULT_APP_INFO = {

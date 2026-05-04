@@ -1,6 +1,6 @@
 "use strict";
 
-const CACHE_NAME = "atmospad-static-v1";
+const CACHE_NAME = "atmospad-static-v0.6.1";
 
 const STATIC_ASSETS = [
   "./",

@@ -1,0 +1,2 @@
+// Placeholder: defaults.js
+export {};

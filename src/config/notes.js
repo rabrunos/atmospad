@@ -1,0 +1,2 @@
+// Placeholder: notes.js
+export {};

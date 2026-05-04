@@ -1,0 +1,2 @@
+// Placeholder: toast.js
+export {};

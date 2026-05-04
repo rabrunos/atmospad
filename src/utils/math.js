@@ -1,0 +1,2 @@
+// Placeholder: math.js
+export {};

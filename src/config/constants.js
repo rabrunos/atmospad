@@ -1,0 +1,2 @@
+// Placeholder: constants.js
+export {};

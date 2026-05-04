@@ -4,11 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>AtmosPad</title>
-  <link rel="icon" href="./assets/icon.svg" type="image/svg+xml" />
+  <link rel="icon" href="./assets/icons/icon.svg" type="image/svg+xml" />
   <link rel="manifest" href="./manifest.webmanifest" />
   <meta name="theme-color" content="#080914" />
 
-  <link rel="stylesheet" href="./styles.css" />
+  <link rel="stylesheet" href="./styles/main.css" />
 </head>
 
 <body>
@@ -17,7 +17,7 @@
 
     <header class="header">
       <div class="brand">
-        <span class="brand-mark" aria-hidden="true"><img src="./assets/icon.svg" alt="" /></span>
+        <span class="brand-mark" aria-hidden="true"><img src="./assets/icons/icon.svg" alt="" /></span>
         <span class="brand-text">AtmosPad</span>
       </div>
 
@@ -231,7 +231,6 @@
       navigator.serviceWorker.register("./sw.js");
     }
   </script>
-  <script src="./cloud-sync.js" defer></script>
-  <script src="./app.js" defer></script>
+  <script type="module" src="./src/main.js"></script>
 </body>
 </html>

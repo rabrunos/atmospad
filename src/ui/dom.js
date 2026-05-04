@@ -1,0 +1,2 @@
+// Placeholder: dom.js
+export {};

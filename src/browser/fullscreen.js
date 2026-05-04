@@ -1,0 +1,2 @@
+// Placeholder: fullscreen.js
+export {};

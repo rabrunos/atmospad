@@ -1,7 +1,7 @@
 (function () {
   "use strict";
 
-  const DEFAULT_CONFIG_URL = "./assets/cloud-config.json";
+  const DEFAULT_CONFIG_URL = "./assets/data/cloud-config.json";
   const DEFAULT_CONFIG = {
     googleClientId: "",
     googleScopes: "https://www.googleapis.com/auth/drive.appdata",

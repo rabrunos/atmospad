@@ -1,0 +1,2 @@
+// Placeholder: gestures.js
+export {};

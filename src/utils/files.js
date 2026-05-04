@@ -1,0 +1,2 @@
+// Placeholder: files.js
+export {};

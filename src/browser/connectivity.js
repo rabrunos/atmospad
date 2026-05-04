@@ -1,0 +1,2 @@
+// Placeholder: connectivity.js
+export {};
