@@ -28,7 +28,8 @@
       volume: 1,
       showVolumeControl: true,
       showProgressControl: false,
-      keepScreenAwake: true
+      keepScreenAwake: true,
+      animateActivePad: false
     };
 
     const DEFAULT_PAD_CONFIG = {
@@ -79,6 +80,7 @@
       showVolumeControl: DEFAULT_GLOBAL_CONFIG.showVolumeControl,
       showProgressControl: DEFAULT_GLOBAL_CONFIG.showProgressControl,
       keepScreenAwake: DEFAULT_GLOBAL_CONFIG.keepScreenAwake,
+      animateActivePad: DEFAULT_GLOBAL_CONFIG.animateActivePad,
       selectedNoteId: null,
       playingNoteId: null,
       variationByNote: Object.fromEntries(notes.map(note => [note.id, 0])),
@@ -549,6 +551,7 @@
         showVolumeControl: document.getElementById("showVolumeControl"),
         showProgressControl: document.getElementById("showProgressControl"),
         keepScreenAwake: document.getElementById("keepScreenAwake"),
+        animateActivePad: document.getElementById("animateActivePad"),
         volumeStrip: document.getElementById("volumeStrip"),
         volumeSlider: document.getElementById("volumeSlider"),
         progressStrip: document.getElementById("progressStrip"),
@@ -1094,7 +1097,8 @@
         volume: state.volume,
         showVolumeControl: state.showVolumeControl,
         showProgressControl: state.showProgressControl,
-        keepScreenAwake: state.keepScreenAwake
+        keepScreenAwake: state.keepScreenAwake,
+        animateActivePad: state.animateActivePad
       };
     }
 
@@ -1114,17 +1118,24 @@
       state.showVolumeControl = Boolean(merged.showVolumeControl);
       state.showProgressControl = Boolean(merged.showProgressControl);
       state.keepScreenAwake = Boolean(merged.keepScreenAwake);
+      state.animateActivePad = Boolean(merged.animateActivePad);
 
       dom.sharpOption.classList.toggle("active", state.notation === "sharp");
       dom.flatOption.classList.toggle("active", state.notation === "flat");
       updateSwitch(dom.showVolumeControl, state.showVolumeControl);
       updateSwitch(dom.showProgressControl, state.showProgressControl);
       updateSwitch(dom.keepScreenAwake, state.keepScreenAwake);
+      updateSwitch(dom.animateActivePad, state.animateActivePad);
       updateVolumeUI();
       updateProgressVisibility();
+      updateAnimateActivePad();
       audioEngine.setVolume(state.volume);
       updateWakeLock();
       requestRender();
+    }
+
+    function updateAnimateActivePad() {
+      dom.body.classList.toggle("animate-active-pad", state.animateActivePad);
     }
 
     function applyPadConfig(config = DEFAULT_PAD_CONFIG) {
@@ -2114,6 +2125,13 @@
         state.keepScreenAwake = !state.keepScreenAwake;
         updateSwitch(dom.keepScreenAwake, state.keepScreenAwake);
         updateWakeLock();
+        scheduleGlobalSave();
+      });
+
+      dom.animateActivePad.addEventListener("click", () => {
+        state.animateActivePad = !state.animateActivePad;
+        updateSwitch(dom.animateActivePad, state.animateActivePad);
+        updateAnimateActivePad();
         scheduleGlobalSave();
       });
 

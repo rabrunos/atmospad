@@ -1120,11 +1120,20 @@
           rgba(var(--var-e), .10) 100%
         );
       background-size: 150% 150%, 155% 155%, 165% 165%, 170% 170%, 240% 240%;
+      background-position: 0% 20%, 100% 80%, 44% 0%, 90% 90%, 0% 50%;
+    }
+
+    body.animate-active-pad .note.selected {
       animation: selectedSurface 7s ease-in-out infinite;
     }
 
     .note.variation-bounce-a,
     .note.variation-bounce-b {
+      animation: variationBounce 240ms cubic-bezier(.16, 1.15, .28, 1) both;
+    }
+
+    body.animate-active-pad .note.variation-bounce-a,
+    body.animate-active-pad .note.variation-bounce-b {
       animation:
         selectedSurface 7s ease-in-out infinite,
         variationBounce 240ms cubic-bezier(.16, 1.15, .28, 1) both;
@@ -1180,9 +1189,13 @@
           rgba(var(--var-d), .11)
         );
       background-size: 150% 150%, 155% 155%, 165% 165%, 160% 160%, 170% 170%, 240% 240%;
+      background-position: 0% 20%, 100% 30%, 45% 100%, 90% 0%, 12% 68%, 0% 50%;
       filter: blur(18px);
       opacity: .82;
       transform: translate3d(0,0,0) scale(1.06);
+    }
+
+    body.animate-active-pad .note.selected::before {
       animation: padFluid 6.5s ease-in-out infinite;
       will-change: background-position, transform;
     }
@@ -1222,6 +1235,11 @@
       border: 2px solid rgba(var(--var-a), .72);
       border-radius: inherit;
       pointer-events: none;
+      opacity: .52;
+    }
+
+    body.animate-active-pad .note.playing::after {
+      opacity: 1;
       animation: ringPulse 1.5s ease-in-out infinite;
     }
 
@@ -1561,11 +1579,11 @@
 
     @media (prefers-reduced-motion: reduce) {
       body::after,
-      .note.selected,
-      .note.variation-bounce-a,
-      .note.variation-bounce-b,
-      .note.selected::before,
-      .note.playing::after {
+      body.animate-active-pad .note.selected,
+      body.animate-active-pad .note.variation-bounce-a,
+      body.animate-active-pad .note.variation-bounce-b,
+      body.animate-active-pad .note.selected::before,
+      body.animate-active-pad .note.playing::after {
         animation: none !important;
       }
 
