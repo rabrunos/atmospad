@@ -5,13 +5,13 @@ const CACHE_NAME = "atmospad-static-v0.6.1";
 const STATIC_ASSETS = [
   "./",
   "./index.html",
-  "./styles.css",
-  "./app.js",
-  "./cloud-sync.js",
+  "./styles/main.css",
+  "./src/main.js",
+  "./src/cloud/cloud-sync.js",
   "./manifest.webmanifest",
-  "./assets/icon.svg",
-  "./assets/app-info.json",
-  "./assets/cloud-config.json",
+  "./assets/icons/icon.svg",
+  "./assets/data/app-info.json",
+  "./assets/data/cloud-config.json",
 ];
 
 self.addEventListener("install", event => {
