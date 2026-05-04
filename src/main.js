@@ -721,7 +721,7 @@
 
       if (!configured) {
         dom.cloudAccountName.textContent = "Google Drive nao configurado";
-        dom.cloudAccountStatus.textContent = "Informe o OAuth Client ID em assets/cloud-config.json.";
+        dom.cloudAccountStatus.textContent = "Informe o OAuth Client ID em assets/data/cloud-config.json.";
         dom.cloudStatusLine.textContent = "A nuvem fica desativada ate configurar o Client ID.";
         return;
       }
@@ -739,13 +739,8 @@
     }
 
     async function initCloudSync() {
-      if (!window.AtmosPadCloudSync) {
-        cloudState.status = "unavailable";
-        renderCloudProfile();
-        return;
-      }
+      cloudSync = new AtmosPadCloudSync({ configUrl: CLOUD_CONFIG_URL });
 
-      cloudSync = new window.AtmosPadCloudSync({ configUrl: CLOUD_CONFIG_URL });
       cloudSync.addEventListener("statechange", event => {
         cloudState = event.detail;
         renderCloudProfile();
@@ -766,7 +761,7 @@
 
     async function ensureCloudSignedIn() {
       if (!cloudSync) throw new Error("Sincronizacao com Google Drive indisponivel.");
-      if (!cloudState.configured) throw new Error("Configure o Google OAuth Client ID em assets/cloud-config.json.");
+      if (!cloudState.configured) throw new Error("Configure o Google OAuth Client ID em assets/data/cloud-config.json.");
       if (!cloudState.signedIn) {
         cloudState = await cloudSync.signIn();
         renderCloudProfile();
@@ -820,7 +815,7 @@
 
       return zip.generateAsync({
         type: "blob",
-        mimeType: window.AtmosPadCloudSync?.padBackupMime || "application/zip",
+        mimeType: AtmosPadCloudSync.padBackupMime || "application/zip",
         compression: "STORE"
       }, metadata => {
         if (onProgress) onProgress(Math.round(metadata.percent || 0));
