@@ -4,6 +4,8 @@ Purpose: guide AI/code agents during the AtmosPad modular refactor.
 
 This file is for AI agents. Keep it concise. Read this before editing the project.
 
+Progress is tracked in `ATMOSPAD_REFACTOR_TASKS.md`. Before continuing the refactor, read that file and pick the first unchecked task.
+
 ---
 
 ## Current refactor stage
@@ -23,6 +25,17 @@ The app now loads:
 - `assets/data/cloud-config.json`
 
 Most new files under `src/` and `styles/` are placeholders.
+
+Implemented modules so far:
+
+- `src/config/constants.js`
+- `src/config/defaults.js`
+- `src/config/notes.js`
+- `src/utils/files.js`
+- `src/utils/format.js`
+- `src/utils/html.js`
+- `src/utils/math.js`
+- `src/ui/dom.js`
 
 Do not assume placeholder files contain implemented logic.
 

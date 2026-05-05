@@ -9,9 +9,10 @@ O app deve continuar como site estatico simples, compativel com GitHub Pages, se
 ## Estrutura
 
 - `index.html`: estrutura da interface.
-- `styles.css`: aparencia, layout responsivo e animacoes.
-- `app.js`: audio, importacao, IndexedDB, gestos, estado e APIs do navegador.
-- `manifest.webmanifest` e `assets/icon.svg`: PWA/icone.
+- `styles/main.css`: aparencia, layout responsivo e animacoes.
+- `src/main.js`: audio, importacao, IndexedDB, gestos, estado e APIs do navegador.
+- `src/`: modulos ES extraidos gradualmente de `src/main.js`.
+- `manifest.webmanifest` e `assets/icons/icon.svg`: PWA/icone.
 
 ## Regras Importantes
 

@@ -1,74 +1,31 @@
     import { AtmosPadCloudSync } from "./cloud/cloud-sync.js";
-
-    const SWIPE_TOTAL_DISTANCE = 46;
-    const SWIPE_MIN_HORIZONTAL = 10;
-    const SWIPE_COOLDOWN_MS = 180;
-    const TAP_DISTANCE = 14;
-    const LONG_PRESS_MS = 650;
-    const BOUNCE_VARIATION = "variation";
-    const DB_NAME = "continuous-pad-library";
-    const DB_VERSION = 3;
-    const PAD_STORE = "pads";
-    const SETTINGS_STORE = "settings";
-    const APP_INFO_URL = "./assets/data/app-info.json";
-    const CLOUD_CONFIG_URL = "./assets/data/cloud-config.json";
-    const AUDIO_EXTENSIONS = new Set(["mp3", "wav", "ogg", "m4a", "aac", "flac", "webm"]);
-
-    const DEFAULT_APP_INFO = {
-      name: "AtmosPad",
-      creator: "Rafael Bruno",
-      creatorUrl: "",
-      version: "0.6.1",
-      updatedAt: "2026-05-04",
-      githubUrl: ""
-    };
-
-    const DEFAULT_GLOBAL_CONFIG = {
-      notation: "sharp",
-      volume: 1,
-      showVolumeControl: true,
-      showProgressControl: false,
-      keepScreenAwake: true,
-      animateActivePad: false,
-      swipeVariation: true
-    };
-
-    const DEFAULT_PAD_CONFIG = {
-      stopOnThemeChange: true,
-      resetVariationOnLeave: false,
-      loopFadeSeconds: 0,
-      noteSwitchFadeSeconds: 0
-    };
-
-    const notes = [
-      { id: "A", sharp: "A", flat: "A" },
-      { id: "A#", sharp: "A♯", flat: "B♭" },
-      { id: "B", sharp: "B", flat: "B" },
-      { id: "C", sharp: "C", flat: "C" },
-      { id: "C#", sharp: "C♯", flat: "D♭" },
-      { id: "D", sharp: "D", flat: "D" },
-      { id: "D#", sharp: "D♯", flat: "E♭" },
-      { id: "E", sharp: "E", flat: "E" },
-      { id: "F", sharp: "F", flat: "F" },
-      { id: "F#", sharp: "F♯", flat: "G♭" },
-      { id: "G", sharp: "G", flat: "G" },
-      { id: "G#", sharp: "G♯", flat: "A♭" }
-    ];
-
-    const NOTE_ALIASES = new Map([
-      ["a", "A"], ["la", "A"], ["lá", "A"],
-      ["a#", "A#"], ["a♯", "A#"], ["la#", "A#"], ["lá#", "A#"], ["la♯", "A#"], ["lá♯", "A#"], ["bb", "A#"], ["b♭", "A#"], ["sib", "A#"], ["si♭", "A#"],
-      ["b", "B"], ["si", "B"],
-      ["c", "C"], ["do", "C"], ["dó", "C"],
-      ["c#", "C#"], ["c♯", "C#"], ["do#", "C#"], ["dó#", "C#"], ["do♯", "C#"], ["dó♯", "C#"], ["db", "C#"], ["d♭", "C#"], ["reb", "C#"], ["réb", "C#"], ["re♭", "C#"], ["ré♭", "C#"],
-      ["d", "D"], ["re", "D"], ["ré", "D"],
-      ["d#", "D#"], ["d♯", "D#"], ["re#", "D#"], ["ré#", "D#"], ["re♯", "D#"], ["ré♯", "D#"], ["eb", "D#"], ["e♭", "D#"], ["mib", "D#"], ["mi♭", "D#"],
-      ["e", "E"], ["mi", "E"],
-      ["f", "F"], ["fa", "F"], ["fá", "F"],
-      ["f#", "F#"], ["f♯", "F#"], ["fa#", "F#"], ["fá#", "F#"], ["fa♯", "F#"], ["fá♯", "F#"], ["gb", "F#"], ["g♭", "F#"], ["solb", "F#"], ["sol♭", "F#"],
-      ["g", "G"], ["sol", "G"],
-      ["g#", "G#"], ["g♯", "G#"], ["sol#", "G#"], ["sol♯", "G#"], ["ab", "G#"], ["a♭", "G#"], ["lab", "G#"], ["lá♭", "G#"], ["la♭", "G#"]
-    ]);
+    import {
+      APP_INFO_URL,
+      AUDIO_EXTENSIONS,
+      BOUNCE_VARIATION,
+      CLOUD_CONFIG_URL,
+      DB_NAME,
+      DB_VERSION,
+      LONG_PRESS_MS,
+      MEDIA_SESSION_ICON_URL,
+      PAD_STORE,
+      SETTINGS_STORE,
+      SWIPE_COOLDOWN_MS,
+      SWIPE_MIN_HORIZONTAL,
+      SWIPE_TOTAL_DISTANCE,
+      TAP_DISTANCE
+    } from "./config/constants.js";
+    import {
+      DEFAULT_APP_INFO,
+      DEFAULT_GLOBAL_CONFIG,
+      DEFAULT_PAD_CONFIG
+    } from "./config/defaults.js";
+    import { NOTE_ALIASES, notes } from "./config/notes.js";
+    import { getExtension, normalizeFileToken, slugify } from "./utils/files.js";
+    import { formatBytes, formatTime } from "./utils/format.js";
+    import { escapeHtml } from "./utils/html.js";
+    import { clamp } from "./utils/math.js";
+    import { cacheDom } from "./ui/dom.js";
 
     const state = {
       notation: DEFAULT_GLOBAL_CONFIG.notation,
@@ -523,110 +480,6 @@
         state.noteSwitchFadeSeconds = this.normalizeFade(seconds);
       }
     };
-
-    function cacheDom() {
-      Object.assign(dom, {
-        body: document.body,
-        padGrid: document.getElementById("padGrid"),
-        themePicker: document.getElementById("themePicker"),
-        themeButton: document.getElementById("themeButton"),
-        themeMenu: document.getElementById("themeMenu"),
-        settings: document.getElementById("settings"),
-        wakeButton: document.getElementById("wakeButton"),
-        fullscreenButton: document.getElementById("fullscreenButton"),
-        settingsButton: document.getElementById("settingsButton"),
-        settingsMenu: document.getElementById("settingsMenu"),
-        googleSignInButton: document.getElementById("googleSignInButton"),
-        googleSignOutButton: document.getElementById("googleSignOutButton"),
-        cloudAvatar: document.getElementById("cloudAvatar"),
-        cloudAccountName: document.getElementById("cloudAccountName"),
-        cloudAccountStatus: document.getElementById("cloudAccountStatus"),
-        cloudStatusLine: document.getElementById("cloudStatusLine"),
-        notationToggle: document.getElementById("notationToggle"),
-        sharpOption: document.getElementById("sharpOption"),
-        flatOption: document.getElementById("flatOption"),
-        stopOnThemeChange: document.getElementById("stopOnThemeChange"),
-        resetVariationOnLeave: document.getElementById("resetVariationOnLeave"),
-        loopFadeSeconds: document.getElementById("loopFadeSeconds"),
-        loopFadeValue: document.getElementById("loopFadeValue"),
-        noteSwitchFadeSeconds: document.getElementById("noteSwitchFadeSeconds"),
-        noteSwitchFadeValue: document.getElementById("noteSwitchFadeValue"),
-        showVolumeControl: document.getElementById("showVolumeControl"),
-        showProgressControl: document.getElementById("showProgressControl"),
-        keepScreenAwake: document.getElementById("keepScreenAwake"),
-        animateActivePad: document.getElementById("animateActivePad"),
-        swipeVariation: document.getElementById("swipeVariation"),
-        volumeStrip: document.getElementById("volumeStrip"),
-        volumeSlider: document.getElementById("volumeSlider"),
-        progressStrip: document.getElementById("progressStrip"),
-        progressSlider: document.getElementById("progressSlider"),
-        progressValue: document.getElementById("progressValue"),
-        saveCurrentPadConfigButton: document.getElementById("saveCurrentPadConfigButton"),
-        saveAllPadsConfigButton: document.getElementById("saveAllPadsConfigButton"),
-        appCreator: document.getElementById("appCreator"),
-        appVersion: document.getElementById("appVersion"),
-        appUpdatedAt: document.getElementById("appUpdatedAt"),
-        appGithubRow: document.getElementById("appGithubRow"),
-        appGithub: document.getElementById("appGithub"),
-        statusLine: document.getElementById("statusLine"),
-        offlineStatus: document.getElementById("offlineStatus"),
-        zipInput: document.getElementById("zipInput"),
-        folderInput: document.getElementById("folderInput"),
-        menuBackdrop: document.getElementById("menuBackdrop"),
-        toast: document.getElementById("toast")
-      });
-    }
-
-    function clamp(value, min, max) {
-      return Math.max(min, Math.min(max, value));
-    }
-
-    function slugify(value) {
-      return value
-        .normalize("NFD")
-        .replace(/[\u0300-\u036f]/g, "")
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, "-")
-        .replace(/(^-|-$)/g, "") || "pad";
-    }
-
-    function normalizeFileToken(value) {
-      return value
-        .normalize("NFC")
-        .trim()
-        .toLowerCase()
-        .replace(/[♯＃]/g, "#")
-        .replace(/[♭]/g, "b")
-        .replace(/\s+/g, "");
-    }
-
-    function formatTime(seconds) {
-      if (!Number.isFinite(seconds) || seconds < 0) return "0:00";
-
-      const total = Math.floor(seconds);
-      const minutes = Math.floor(total / 60);
-      const secs = total % 60;
-
-      return `${minutes}:${String(secs).padStart(2, "0")}`;
-    }
-
-    function formatBytes(bytes) {
-      const value = Number(bytes) || 0;
-      if (value < 1024) return `${value} B`;
-      if (value < 1024 * 1024) return `${(value / 1024).toFixed(1)} KB`;
-      if (value < 1024 * 1024 * 1024) return `${(value / 1024 / 1024).toFixed(1)} MB`;
-      return `${(value / 1024 / 1024 / 1024).toFixed(1)} GB`;
-    }
-
-    function escapeHtml(value) {
-      return String(value ?? "").replace(/[&<>"']/g, char => ({
-        "&": "&amp;",
-        "<": "&lt;",
-        ">": "&gt;",
-        '"': "&quot;",
-        "'": "&#39;"
-      }[char]));
-    }
 
     function setStatus(message) {
       const text = message || "";
@@ -1433,10 +1286,6 @@
       };
     }
 
-    function getExtension(path) {
-      return path.split(".").pop().toLowerCase();
-    }
-
     async function buildPadFromEntries(entries, sourceName) {
       const usableEntries = entries.filter(entry => !entry.path.includes("__MACOSX/") && !entry.isDirectory);
       const manifestEntry = usableEntries.find(entry => entry.path.split("/").pop().toLowerCase() === "pad.json");
@@ -2010,7 +1859,7 @@
         title,
         artist: pad?.manifest.creator || DEFAULT_APP_INFO.creator,
         album: pad?.manifest.name || "AtmosPad",
-        artwork: [{ src: "./assets/icon.svg", type: "image/svg+xml", sizes: "any" }]
+        artwork: [{ src: MEDIA_SESSION_ICON_URL, type: "image/svg+xml", sizes: "any" }]
       });
 
       ms.playbackState = audioEngine.current?.paused ? "paused" : "playing";
@@ -2549,7 +2398,7 @@
     }
 
     async function init() {
-      cacheDom();
+      cacheDom(dom);
       setupPads();
       bindEvents();
       applyPadConfig(DEFAULT_PAD_CONFIG);

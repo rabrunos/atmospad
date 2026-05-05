@@ -7,11 +7,19 @@ Player web leve para pads contínuos com importação de pacotes ZIP/pasta, vari
 ```text
 atmospad/
   index.html
-  styles.css
-  app.js
+  styles/
+    main.css
+  src/
+    main.js
+    cloud/
+      cloud-sync.js
   manifest.webmanifest
   assets/
-    icon.svg
+    icons/
+      icon.svg
+    data/
+      app-info.json
+      cloud-config.json
 ```
 
 ## Como rodar localmente
@@ -42,7 +50,7 @@ Para ativar Google Drive:
 
 1. Crie um OAuth Client ID do tipo Web application no Google Cloud Console.
 2. Adicione a origem do GitHub Pages em Authorized JavaScript origins.
-3. Copie o Client ID publico para `assets/cloud-config.json`.
+3. Copie o Client ID publico para `assets/data/cloud-config.json`.
 4. Mantenha o escopo padrao `https://www.googleapis.com/auth/drive.appdata`.
 
 O AtmosPad usa a pasta privada `appDataFolder` do Drive. Cada pad e salvo como um arquivo `atmospad-pad-<pad-id>.atmospad.zip` contendo `pad.json`, `config.json` e os arquivos de audio do pad.
