@@ -1,6 +1,6 @@
 export function updateConnectivityUi(dom, isOnline) {
   dom.offlineStatus.classList.toggle("hidden", isOnline);
-  dom.settingsButton.classList.toggle("offline-dot", !isOnline);
+  dom.offlineHeaderIcon.classList.toggle("hidden", isOnline);
 }
 
 export function initConnectivity(dom, setStatus) {

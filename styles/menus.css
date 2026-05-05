@@ -611,16 +611,25 @@
       stroke: currentColor;
     }
 
-    .icon-button.offline-dot::after {
-      content: "";
+    .offline-header-icon {
       position: absolute;
-      top: 7px;
-      right: 7px;
-      width: 7px;
-      height: 7px;
-      background: rgb(251, 146, 60);
-      border-radius: 50%;
-      border: 2px solid #080914;
+      top: 5px;
+      right: 5px;
+      width: 11px;
+      height: 11px;
+      color: rgb(251, 146, 60);
+      pointer-events: none;
+    }
+
+    .offline-header-icon.hidden {
+      display: none;
+    }
+
+    .offline-header-icon svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+      stroke: currentColor;
     }
 
     .toast {

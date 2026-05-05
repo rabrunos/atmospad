@@ -44,6 +44,7 @@ export function cacheDom(target = {}) {
     appGithub: document.getElementById("appGithub"),
     statusLine: document.getElementById("statusLine"),
     offlineStatus: document.getElementById("offlineStatus"),
+    offlineHeaderIcon: document.getElementById("offlineHeaderIcon"),
     zipInput: document.getElementById("zipInput"),
     folderInput: document.getElementById("folderInput"),
     menuBackdrop: document.getElementById("menuBackdrop"),

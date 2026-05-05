@@ -185,7 +185,7 @@ function schedulePadStateSave(padId) {
   }, 300));
 }
 
-function persistActivePadVariations() {
+function persistActivePadVariations(immediate = false) {
   const pad = getActivePad();
   if (!pad) return;
 
@@ -194,7 +194,14 @@ function persistActivePadVariations() {
     ...(pad.config || {}),
     variationByNote: { ...state.variationByNote }
   };
-  schedulePadStateSave(pad.id);
+
+  if (immediate && db) {
+    window.clearTimeout(padStateSaveTimers.get(pad.id));
+    padStateSaveTimers.delete(pad.id);
+    savePad(db, pad).catch(console.error);
+  } else {
+    schedulePadStateSave(pad.id);
+  }
 }
 
 function applyPadVariations(pad = getActivePad()) {
@@ -208,12 +215,12 @@ function applyPadVariations(pad = getActivePad()) {
 
 function resetNoteVariation(noteId, options = {}) {
   state.variationByNote[noteId] = getNoteVariations(noteId)[0]?.variationIndex || 0;
-  if (options.persist) persistActivePadVariations();
+  if (options.persist) persistActivePadVariations(true);
 }
 
 function resetAllVariations(options = {}) {
   for (const note of notes) resetNoteVariation(note.id);
-  if (options.persist) persistActivePadVariations();
+  if (options.persist) persistActivePadVariations(true);
 }
 
 function applyGlobalConfig(config = DEFAULT_GLOBAL_CONFIG) {
@@ -482,7 +489,7 @@ async function changeActiveVariation(direction) {
 
   state.playingNoteId = activeNoteId;
   state.selectedNoteId = activeNoteId;
-  persistActivePadVariations();
+  persistActivePadVariations(true);
   triggerBounce(BOUNCE_VARIATION);
   wakeLockController.requestWakeLock();
   padsRenderer.requestRender();
