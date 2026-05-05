@@ -24,7 +24,7 @@ The app now loads:
 - `assets/data/app-info.json`
 - `assets/data/cloud-config.json`
 
-Most new files under `src/` and `styles/` are placeholders.
+Some later-stage files under `src/` and `styles/` are still placeholders.
 
 Implemented modules so far:
 
@@ -36,6 +36,20 @@ Implemented modules so far:
 - `src/utils/html.js`
 - `src/utils/math.js`
 - `src/ui/dom.js`
+- `src/ui/toast.js`
+- `src/ui/app-info-ui.js`
+- `src/browser/connectivity.js`
+- `src/browser/wake-lock.js`
+- `src/browser/fullscreen.js`
+- `src/ui/progress-ui.js`
+- `src/storage/indexed-db.js`
+- `src/storage/pad-storage.js`
+- `src/pads/pad-config.js`
+- `src/pads/pad-parser.js`
+- `src/pads/pad-loader.js`
+- `src/pads/pad-backup.js`
+- `src/cloud/cloud-sync.js`
+- `src/ui/render-pads.js`
 
 Do not assume placeholder files contain implemented logic.
 
@@ -105,24 +119,11 @@ AtmosPadCloudSync.padBackupMime
 
 ---
 
-## Temporary cloud-sync stub
+## Cloud sync module
 
-`src/cloud/cloud-sync.js` currently may contain only a temporary ES Module stub.
+`src/cloud/cloud-sync.js` now contains the restored Google Drive implementation as an ES Module.
 
-Reason:
-
-- the old cloud sync implementation used `window.AtmosPadCloudSync`
-- the app migrated to ES Modules
-- real Google Drive sync logic was intentionally removed/disabled temporarily
-- the stub exists only to keep imports and app startup working
-
-Do not treat the stub as complete cloud logic.
-
-Future task:
-
-- restore/rewrite the real Google Drive sync implementation as an ES Module
-- keep the public class name `AtmosPadCloudSync`
-- keep these methods compatible with `src/main.js`:
+Keep the public class name `AtmosPadCloudSync` and these methods compatible with `src/main.js`:
   - `init`
   - `signIn`
   - `signOut`
