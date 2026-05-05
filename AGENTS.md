@@ -1,22 +1,22 @@
 # AtmosPad — Agent Instructions
 
-Permanent project rules for AI/code agents working on AtmosPad.
+Permanent rules for AI/code agents working on AtmosPad.
 
-Task-specific instructions belong in the task prompt. Do not add temporary rules here, such as branch names, commit/push behavior, one-off delivery formats, or task-specific implementation details.
+Keep this file concise. Task-specific instructions belong in the task prompt, not here.
 
 ---
 
-## 1. Project identity
+## 1. Product direction
 
-AtmosPad is a responsive browser-based pad app for playing continuous atmospheric music pads.
+AtmosPad is a responsive browser-based app for playing continuous atmospheric music pads.
 
-Keep the core product direction:
+Preserve the core idea:
 
-- lightweight app that runs directly in the browser;
-- mobile-friendly and touch-first;
-- installable/PWA-friendly when possible;
-- focused on pads, notes, variations, local import, looping audio, and reliable performance;
-- simple, premium, responsive, and dependable.
+- lightweight browser app;
+- mobile-first and touch-friendly;
+- works well from a URL in the browser;
+- can behave as an installable/offline-capable PWA when possible;
+- simple, premium, reliable, and focused on pad performance.
 
 Do not turn AtmosPad into a DAW, backend product, framework app, or complex music production suite unless the user explicitly changes the product direction.
 
@@ -29,80 +29,76 @@ The project currently uses:
 - plain HTML;
 - plain CSS;
 - plain JavaScript with ES modules;
-- browser APIs such as IndexedDB, Service Worker, Cache Storage, File APIs, Wake Lock, Media Session, and optional cloud/OAuth APIs;
+- browser APIs such as IndexedDB, Service Worker, Cache Storage, File APIs, Wake Lock, and Media Session;
 - no framework;
 - no build step;
 - no backend by default.
 
-This is the current baseline, not a permanent technical prison.
+This is the current baseline, not a permanent limitation.
 
-If a limitation appears and another tool, dependency, framework, backend, or platform could solve it better:
-
-1. explain the limitation;
-2. propose the option and tradeoffs;
-3. do not implement the architectural change unless the user explicitly approves or the task explicitly asks for it.
+If another technology, dependency, backend, build step, or platform seems necessary, first explain the limitation, propose the tradeoffs, and wait for explicit approval unless the task already asks for it.
 
 ---
 
 ## 3. Instruction priority
 
-When working on a task, follow instructions in this order:
+Follow instructions in this order:
 
-1. the current user/task prompt;
-2. any task-specific plan, checklist, or template provided for that task;
+1. the current task prompt;
+2. task-specific plans, checklists, or templates;
 3. this `AGENTS.md`;
-4. the existing project code and behavior.
+4. the existing code and current behavior.
 
-If instructions conflict, the more specific task instruction wins for that task only.
+Specific task instructions can override this file for that task only.
 
-Do not convert task-specific requirements into permanent rules unless explicitly asked.
+Do not add temporary rules here, such as branch names, commit/push behavior, one-off validation steps, or task-specific delivery format.
 
 ---
 
 ## 4. Repository awareness
 
-Before making implementation decisions:
+Before editing or giving implementation instructions:
 
 - inspect the current repository structure;
-- inspect the files that are actually active in the app;
+- inspect the files that are active in the app;
 - do not assume architecture from memory;
 - do not assume placeholder files contain working logic;
-- locate the real implementation before moving or editing behavior.
+- locate the real implementation before changing behavior.
 
-Expected project areas may include:
+Useful current areas:
 
-- `index.html` for the app shell;
-- `styles/` for CSS;
-- `src/` for JavaScript modules;
-- `src/main.js` for app wiring/orchestration;
-- `src/audio/` for playback and looping;
-- `src/pads/` for pad import, parsing, config, export, and update logic;
-- `src/storage/` for local persistence;
-- `src/ui/` for DOM rendering and UI updates;
-- `src/cloud/` for optional cloud sync;
-- `assets/` for icons and app data;
-- `sw.js` for service worker/offline caching.
+- `index.html` — app shell and startup references;
+- `styles/` — CSS;
+- `src/` — JavaScript modules;
+- `src/main.js` — app wiring/orchestration when logic has not been fully extracted;
+- `src/audio/` — playback-related code;
+- `src/pads/` — pad package, parsing, config, import/export/update logic;
+- `src/storage/` — local persistence;
+- `src/ui/` — DOM rendering and UI updates;
+- `src/browser/` — browser API integrations;
+- `src/i18n/` — app translations;
+- `assets/` — icons and app data;
+- `sw.js` — service worker and static offline cache.
 
-Use the actual current repository as the source of truth.
+Use the actual repository as the source of truth.
 
 ---
 
 ## 5. Editing rules
 
-Make changes that are small, focused, and easy to review.
+Make changes small, focused, and easy to review.
 
 Always:
 
-- keep the app working after meaningful changes;
 - preserve existing behavior unless the task asks to change it;
-- change one responsibility at a time when possible;
-- avoid broad rewrites;
-- avoid unrelated refactors;
-- avoid moving unrelated code;
-- avoid changing storage keys, data formats, UI text, or styling unrelated to the task;
+- avoid broad rewrites and unrelated refactors;
+- avoid changing unrelated UI, styling, storage keys, data formats, or translations;
 - keep imports and file paths correct;
-- remove dead code only when you are sure it is unused;
-- keep code understandable for future agents.
+- keep the app usable after meaningful changes;
+- remove code only when you are confident it is unused;
+- keep code understandable for future maintenance.
+
+If a change may affect the general functioning of the app, stop and explain the risk before making the change unless the task explicitly requested it.
 
 Do not implement extra roadmap features while completing a smaller task.
 
@@ -112,125 +108,96 @@ Do not implement extra roadmap features while completing a smaller task.
 
 Prefer clear domain separation without overengineering.
 
-Good module boundaries:
+Good direction:
 
-- playback actions decide what should play;
-- audio engine decides how audio is played;
-- pad modules handle pad data, package parsing, import/export, updates, and config;
-- storage modules handle IndexedDB/local persistence;
-- UI modules render and update the DOM;
-- browser modules wrap browser APIs such as Wake Lock, Media Session, connectivity, storage persistence, and fullscreen;
-- cloud modules remain optional and isolated.
+- orchestration stays separate from domain logic;
+- UI rendering stays separate from storage and parsing;
+- storage modules handle persistence;
+- browser modules wrap browser APIs;
+- pad modules handle pad package/data rules;
+- audio modules handle playback implementation details.
 
 Avoid both extremes:
 
-- one huge file containing unrelated responsibilities;
+- one large file with unrelated responsibilities;
 - many tiny files with unclear purpose.
 
 ---
 
-## 7. User experience rules
+## 7. User experience
 
 AtmosPad must remain fast, clear, and comfortable during live use.
 
-Preserve these principles:
+Prioritize:
 
-- mobile-first;
+- mobile-first layout;
 - touch-friendly controls;
-- responsive portrait and landscape layouts;
-- main pad screen should avoid unnecessary scrolling;
-- menus should stay within the viewport and use internal scrolling when needed;
-- interactions should not accidentally trigger controls behind menus;
-- performance and battery use matter;
-- avoid unnecessary animations, timers, polling, and heavy rendering.
+- responsive portrait and landscape behavior;
+- menus contained within the viewport;
+- no accidental clicks behind menus;
+- low battery and performance overhead;
+- clear status/error messages.
 
-User-facing app text should normally be Portuguese unless the task asks otherwise.
+User-facing app text should normally be Portuguese and follow the current translation/i18n system when applicable.
 
-Technical explanations, code comments, and generated task prompts may be in English when useful.
-
----
-
-## 8. Audio and pad behavior
-
-Do not break core pad performance.
-
-Protect these flows:
-
-- tap a note;
-- stop/pause/resume;
-- switch notes;
-- switch variations;
-- loop audio;
-- preserve expected fade/crossfade behavior;
-- import local pad packages;
-- load saved local pads;
-- keep local pads usable offline when possible.
-
-When changing audio logic, be careful with:
-
-- clicks/pops;
-- loop timing;
-- fade timing;
-- resource cleanup;
-- object URL leaks;
-- mobile browser limitations.
+Technical explanations and task prompts may be in English when useful.
 
 ---
 
-## 9. Pad packages and imported content
+## 8. Offline/PWA and static assets
 
-Pad package handling must be safe and predictable.
+The app should work from a browser URL and continue working offline after first load whenever the affected feature supports offline use.
 
-When working with import/export/update/backup:
+When changing static files, imports, paths, app startup, styles, icons, manifest references, or module names:
 
+- check `index.html`;
+- check `sw.js`;
+- update the service worker static asset list when needed;
+- update the service worker cache name/version when appropriate;
+- verify online startup first;
+- verify offline startup when offline behavior may be affected.
+
+Do not break local pad usage or core app startup because an online-only feature fails.
+
+---
+
+## 9. Version and app info
+
+When a task changes the app version, release metadata, or visible app info, keep version references consistent.
+
+Check at least:
+
+- `assets/data/app-info.json`;
+- `sw.js` cache name/version;
+- `index.html` fallback values if visible app info is hardcoded there.
+
+Do not change version numbers unless the task asks for it or the change clearly requires it.
+
+---
+
+## 10. Pad package standards
+
+Pad packages are based on `pad.json` plus audio files and related metadata.
+
+When working with pad import, export, backup, update, or validation:
+
+- preserve the existing package format unless the task asks to change it;
 - validate `pad.json`;
-- validate audio files and supported extensions;
-- reject or ignore unsafe paths inside packages;
-- do not execute imported content;
+- validate supported audio files and package paths;
+- do not execute imported package content;
 - avoid silently accepting broken packages;
-- show clear Portuguese user-facing errors;
-- preserve existing user settings and valid saved variations when updating pads whenever possible.
+- use clear Portuguese user-facing errors;
+- preserve user settings and valid saved data when updating/restoring pads whenever possible.
 
 ---
 
-## 10. Storage, offline, and PWA
-
-Local use and offline reliability are important.
-
-When static assets, imports, file paths, or app startup files change:
-
-- update `sw.js` cache entries as needed;
-- update cache version when appropriate;
-- keep the app able to start after first load when offline behavior is affected;
-- keep `assets/data/app-info.json` consistent when version/app-info changes are part of the task.
-
-Cloud sync, external link import, and login features may require internet. Local pads and core playback should not depend on cloud login.
-
----
-
-## 11. Cloud sync
-
-Cloud sync is optional backup/restore functionality.
-
-When working on cloud features:
-
-- keep the app usable without login;
-- request minimal permissions;
-- keep cloud state clear to the user;
-- handle upload/download/delete failures clearly;
-- do not make cloud sync a runtime dependency for local playback.
-
-Google Drive is the preferred cloud target unless the task says otherwise.
-
----
-
-## 12. Dependencies and external services
+## 11. Dependencies and scope
 
 Do not add dependencies, frameworks, build tools, backend services, or external platforms by default.
 
 A new dependency or service is acceptable only when:
 
-- the task explicitly asks for it, or the user approves it after a proposal;
+- the task asks for it, or the user approves it after a proposal;
 - it solves a real problem;
 - it keeps the app maintainable;
 - it does not undermine the lightweight browser-first model.
@@ -239,42 +206,25 @@ Prefer browser-native APIs and small focused code when practical.
 
 ---
 
-## 13. Security and privacy
+## 12. Validation
 
-Keep user data and imported content safe.
+Validate according to the change.
 
-Rules:
-
-- do not execute content imported from pad packages;
-- avoid unsafe file paths from ZIP/package contents;
-- request browser permissions only when needed;
-- explain permission failures clearly;
-- keep microphone-based features local if implemented;
-- do not record or store microphone audio unless explicitly requested;
-- use minimal OAuth/cloud permissions.
-
----
-
-## 14. Validation
-
-Use validation appropriate to the task.
-
-At minimum, consider:
+Consider:
 
 - app starts without console errors;
 - affected flow works manually;
-- existing pad playback still works when relevant;
-- import/export/update flows still work when relevant;
 - mobile layout remains usable when UI changes are made;
-- service worker/offline behavior is checked when cached assets or startup paths change.
+- import/export/package behavior still works when affected;
+- service worker/offline behavior still works when cached assets or startup paths change.
 
-If a validation step cannot be completed, report what was checked and what remains unverified.
+If validation cannot be completed, report what was checked and what remains unverified.
 
 ---
 
-## 15. Final response
+## 13. Final response
 
-At the end of a task, report only useful information:
+At the end of a task, report:
 
 - changed files;
 - concise summary;
