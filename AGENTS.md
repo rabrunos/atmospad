@@ -22,6 +22,41 @@ It runs on GitHub Pages. No backend, no build step, no heavy frameworks required
 - Keep the app responsive. Prefer CSS for appearance, layout, and animations. Use JavaScript for real logic only: audio, import, storage, gestures, cloud sync, browser APIs, and state.
 - Do not commit unless explicitly asked.
 
+## Performance & Responsiveness Policy
+
+**Primary target: tablets and phones.** PC and notebook are supported but secondary.
+
+Mobile devices have limited CPU/GPU, thermal constraints, and battery. Every decision must be made with this in mind.
+
+### Input responsiveness
+
+- Always ask: *can CSS do this instead of JS?* If yes, use CSS. It is always lighter and faster.
+- JS should only handle logic — audio, storage, state, APIs. Visual behavior belongs in CSS whenever possible.
+
+### Rendering
+
+- Never cause layout/reflow in animation or input handlers. Stick to `transform` and `opacity` for anything that moves.
+- Do not rebuild DOM nodes when only content changes — update `textContent`, `classList`, or a CSS custom property instead.
+- Use `requestAnimationFrame` to batch DOM writes; never write to the DOM synchronously inside event listeners.
+- Cache all DOM references. Never call `querySelector` inside a loop or on every render.
+
+### CSS vs JS
+
+- If an interaction can be expressed in CSS alone (hover, active, focus, toggle via class), do it in CSS.
+- Animations and transitions belong in CSS. JS only starts/stops them by toggling a class.
+- Prefer CSS custom properties to propagate state — one JS write, CSS handles all visual consequences.
+
+### Mobile constraints
+
+- Minimize repaints during scroll and touch. Avoid `position: fixed` on elements that animate.
+- Use `will-change` sparingly and only on elements with known frequent transforms.
+- Avoid heavy `box-shadow` and `filter` on elements that animate on mobile — prefer `opacity` + `transform`.
+- Test interactions on low-end scenarios: assume 60fps is not guaranteed, thermal throttling is real.
+
+### Architecture rule
+
+When adding new UI features, ask: *"Does the user feel this interaction instantly?"* If the answer requires JS, look for a CSS-first alternative. Only fall back to JS when CSS cannot express the behavior.
+
 ## Architecture
 
 ```
