@@ -1,105 +1,284 @@
-# AGENTS.md
+# AtmosPad — Agent Instructions
 
-## Language
+Permanent project rules for AI/code agents working on AtmosPad.
 
-Always respond in Portuguese (pt-BR), regardless of the language used in the prompt.
+Task-specific instructions belong in the task prompt. Do not add temporary rules here, such as branch names, commit/push behavior, one-off delivery formats, or task-specific implementation details.
 
-AtmosPad is a lightweight static browser app for continuous atmospheric pads.
-It runs on GitHub Pages. No backend, no build step, no heavy frameworks required.
+---
 
-## Stack
+## 1. Project identity
 
-- Plain HTML, CSS, JavaScript (ES modules)
-- IndexedDB for local pad storage
-- Google Drive (via REST API) for cloud backup
-- Service Worker for offline support
+AtmosPad is a responsive browser-based pad app for playing continuous atmospheric music pads.
 
-## Rules
+Keep the core product direction:
 
-- No audio files committed to the repository. Users import their own pad packages (ZIP or folder).
-- No required build step. Files are served as-is.
-- No heavy dependencies. Keep the app lightweight and mobile-friendly.
-- Keep the app responsive. Prefer CSS for appearance, layout, and animations. Use JavaScript for real logic only: audio, import, storage, gestures, cloud sync, browser APIs, and state.
-- Do not commit unless explicitly asked.
+- lightweight app that runs directly in the browser;
+- mobile-friendly and touch-first;
+- installable/PWA-friendly when possible;
+- focused on pads, notes, variations, local import, looping audio, and reliable performance;
+- simple, premium, responsive, and dependable.
 
-## Performance & Responsiveness Policy
+Do not turn AtmosPad into a DAW, backend product, framework app, or complex music production suite unless the user explicitly changes the product direction.
 
-**Primary target: tablets and phones.** PC and notebook are supported but secondary.
+---
 
-Mobile devices have limited CPU/GPU, thermal constraints, and battery. Every decision must be made with this in mind.
+## 2. Current technical baseline
 
-### Input responsiveness
+The project currently uses:
 
-- Always ask: *can CSS do this instead of JS?* If yes, use CSS. It is always lighter and faster.
-- JS should only handle logic — audio, storage, state, APIs. Visual behavior belongs in CSS whenever possible.
+- plain HTML;
+- plain CSS;
+- plain JavaScript with ES modules;
+- browser APIs such as IndexedDB, Service Worker, Cache Storage, File APIs, Wake Lock, Media Session, and optional cloud/OAuth APIs;
+- no framework;
+- no build step;
+- no backend by default.
 
-### Rendering
+This is the current baseline, not a permanent technical prison.
 
-- Never cause layout/reflow in animation or input handlers. Stick to `transform` and `opacity` for anything that moves.
-- Do not rebuild DOM nodes when only content changes — update `textContent`, `classList`, or a CSS custom property instead.
-- Use `requestAnimationFrame` to batch DOM writes; never write to the DOM synchronously inside event listeners.
-- Cache all DOM references. Never call `querySelector` inside a loop or on every render.
+If a limitation appears and another tool, dependency, framework, backend, or platform could solve it better:
 
-### CSS vs JS
+1. explain the limitation;
+2. propose the option and tradeoffs;
+3. do not implement the architectural change unless the user explicitly approves or the task explicitly asks for it.
 
-- If an interaction can be expressed in CSS alone (hover, active, focus, toggle via class), do it in CSS.
-- Animations and transitions belong in CSS. JS only starts/stops them by toggling a class.
-- Prefer CSS custom properties to propagate state — one JS write, CSS handles all visual consequences.
+---
 
-### Mobile constraints
+## 3. Instruction priority
 
-- Minimize repaints during scroll and touch. Avoid `position: fixed` on elements that animate.
-- Use `will-change` sparingly and only on elements with known frequent transforms.
-- Avoid heavy `box-shadow` and `filter` on elements that animate on mobile — prefer `opacity` + `transform`.
-- Test interactions on low-end scenarios: assume 60fps is not guaranteed, thermal throttling is real.
+When working on a task, follow instructions in this order:
 
-### Architecture rule
+1. the current user/task prompt;
+2. any task-specific plan, checklist, or template provided for that task;
+3. this `AGENTS.md`;
+4. the existing project code and behavior.
 
-When adding new UI features, ask: *"Does the user feel this interaction instantly?"* If the answer requires JS, look for a CSS-first alternative. Only fall back to JS when CSS cannot express the behavior.
+If instructions conflict, the more specific task instruction wins for that task only.
 
-## Architecture
+Do not convert task-specific requirements into permanent rules unless explicitly asked.
 
-```
-index.html          app shell
-sw.js               service worker (cache-first)
-src/
-  main.js           composition layer — wires up all modules, owns pad/config/playback logic
-  state/            reactive state object
-  config/           constants, defaults, note definitions
-  audio/            audio engine (crossfade, loop, playback)
-  pads/             pad parsing, loading, backup, config normalization
-  storage/          IndexedDB wrapper and CRUD
-  cloud/            Google Drive integration (cloud-sync.js) + orchestration (cloud-manager.js)
-  input/            DOM events and touch/pointer gestures
-  ui/               DOM cache, rendering functions, toast, progress, menus, settings
-  browser/          Wake Lock, fullscreen, connectivity, Media Session
-  utils/            math, format, files, html escaping
-styles/             modular CSS (main.css imports all)
-assets/             icons, app-info.json, cloud-config.json
-```
+---
 
-### Key modules
+## 4. Repository awareness
 
-| File | Responsibility |
-|------|---------------|
-| `src/main.js` | App bootstrap, pad CRUD, playback, config application |
-| `src/cloud/cloud-manager.js` | Cloud state, upload/download/delete operations |
-| `src/ui/menu-controller.js` | Pad menu UI state, click routing, theme menu rendering |
-| `src/browser/media-session.js` | Media Session API setup and metadata updates |
-| `src/audio/audio-engine.js` | Audio element management, crossfading, loop/note-switch fade |
-| `src/cloud/cloud-sync.js` | Google Drive OAuth and API calls |
+Before making implementation decisions:
 
-### Planned future domains (not yet started)
+- inspect the current repository structure;
+- inspect the files that are actually active in the app;
+- do not assume architecture from memory;
+- do not assume placeholder files contain working logic;
+- locate the real implementation before moving or editing behavior.
 
-Cloud sync, MIDI, lyrics, and audio improvements should each get dedicated modules when the time comes. Keep modules organized by responsibility, not by file count.
+Expected project areas may include:
 
-## Pad package format
+- `index.html` for the app shell;
+- `styles/` for CSS;
+- `src/` for JavaScript modules;
+- `src/main.js` for app wiring/orchestration;
+- `src/audio/` for playback and looping;
+- `src/pads/` for pad import, parsing, config, export, and update logic;
+- `src/storage/` for local persistence;
+- `src/ui/` for DOM rendering and UI updates;
+- `src/cloud/` for optional cloud sync;
+- `assets/` for icons and app data;
+- `sw.js` for service worker/offline caching.
 
-A pad is a ZIP or folder containing:
-- `pad.json` — name, creator, version, updatedAt, updateUrl
-- `config.json` — optional per-pad defaults
-- `audio/` — files named `Note-VariationIndex-VariationName.ext` (e.g. `A#-2-Grave.mp3`)
+Use the actual current repository as the source of truth.
 
-Supported extensions: mp3, ogg, wav, flac, m4a, aac, opus, webm.
+---
 
-Note names follow standard chromatic notation. Aliases (including Portuguese names) are resolved in `src/config/notes.js` and `src/pads/pad-parser.js`.
+## 5. Editing rules
+
+Make changes that are small, focused, and easy to review.
+
+Always:
+
+- keep the app working after meaningful changes;
+- preserve existing behavior unless the task asks to change it;
+- change one responsibility at a time when possible;
+- avoid broad rewrites;
+- avoid unrelated refactors;
+- avoid moving unrelated code;
+- avoid changing storage keys, data formats, UI text, or styling unrelated to the task;
+- keep imports and file paths correct;
+- remove dead code only when you are sure it is unused;
+- keep code understandable for future agents.
+
+Do not implement extra roadmap features while completing a smaller task.
+
+---
+
+## 6. Architecture direction
+
+Prefer clear domain separation without overengineering.
+
+Good module boundaries:
+
+- playback actions decide what should play;
+- audio engine decides how audio is played;
+- pad modules handle pad data, package parsing, import/export, updates, and config;
+- storage modules handle IndexedDB/local persistence;
+- UI modules render and update the DOM;
+- browser modules wrap browser APIs such as Wake Lock, Media Session, connectivity, storage persistence, and fullscreen;
+- cloud modules remain optional and isolated.
+
+Avoid both extremes:
+
+- one huge file containing unrelated responsibilities;
+- many tiny files with unclear purpose.
+
+---
+
+## 7. User experience rules
+
+AtmosPad must remain fast, clear, and comfortable during live use.
+
+Preserve these principles:
+
+- mobile-first;
+- touch-friendly controls;
+- responsive portrait and landscape layouts;
+- main pad screen should avoid unnecessary scrolling;
+- menus should stay within the viewport and use internal scrolling when needed;
+- interactions should not accidentally trigger controls behind menus;
+- performance and battery use matter;
+- avoid unnecessary animations, timers, polling, and heavy rendering.
+
+User-facing app text should normally be Portuguese unless the task asks otherwise.
+
+Technical explanations, code comments, and generated task prompts may be in English when useful.
+
+---
+
+## 8. Audio and pad behavior
+
+Do not break core pad performance.
+
+Protect these flows:
+
+- tap a note;
+- stop/pause/resume;
+- switch notes;
+- switch variations;
+- loop audio;
+- preserve expected fade/crossfade behavior;
+- import local pad packages;
+- load saved local pads;
+- keep local pads usable offline when possible.
+
+When changing audio logic, be careful with:
+
+- clicks/pops;
+- loop timing;
+- fade timing;
+- resource cleanup;
+- object URL leaks;
+- mobile browser limitations.
+
+---
+
+## 9. Pad packages and imported content
+
+Pad package handling must be safe and predictable.
+
+When working with import/export/update/backup:
+
+- validate `pad.json`;
+- validate audio files and supported extensions;
+- reject or ignore unsafe paths inside packages;
+- do not execute imported content;
+- avoid silently accepting broken packages;
+- show clear Portuguese user-facing errors;
+- preserve existing user settings and valid saved variations when updating pads whenever possible.
+
+---
+
+## 10. Storage, offline, and PWA
+
+Local use and offline reliability are important.
+
+When static assets, imports, file paths, or app startup files change:
+
+- update `sw.js` cache entries as needed;
+- update cache version when appropriate;
+- keep the app able to start after first load when offline behavior is affected;
+- keep `assets/data/app-info.json` consistent when version/app-info changes are part of the task.
+
+Cloud sync, external link import, and login features may require internet. Local pads and core playback should not depend on cloud login.
+
+---
+
+## 11. Cloud sync
+
+Cloud sync is optional backup/restore functionality.
+
+When working on cloud features:
+
+- keep the app usable without login;
+- request minimal permissions;
+- keep cloud state clear to the user;
+- handle upload/download/delete failures clearly;
+- do not make cloud sync a runtime dependency for local playback.
+
+Google Drive is the preferred cloud target unless the task says otherwise.
+
+---
+
+## 12. Dependencies and external services
+
+Do not add dependencies, frameworks, build tools, backend services, or external platforms by default.
+
+A new dependency or service is acceptable only when:
+
+- the task explicitly asks for it, or the user approves it after a proposal;
+- it solves a real problem;
+- it keeps the app maintainable;
+- it does not undermine the lightweight browser-first model.
+
+Prefer browser-native APIs and small focused code when practical.
+
+---
+
+## 13. Security and privacy
+
+Keep user data and imported content safe.
+
+Rules:
+
+- do not execute content imported from pad packages;
+- avoid unsafe file paths from ZIP/package contents;
+- request browser permissions only when needed;
+- explain permission failures clearly;
+- keep microphone-based features local if implemented;
+- do not record or store microphone audio unless explicitly requested;
+- use minimal OAuth/cloud permissions.
+
+---
+
+## 14. Validation
+
+Use validation appropriate to the task.
+
+At minimum, consider:
+
+- app starts without console errors;
+- affected flow works manually;
+- existing pad playback still works when relevant;
+- import/export/update flows still work when relevant;
+- mobile layout remains usable when UI changes are made;
+- service worker/offline behavior is checked when cached assets or startup paths change.
+
+If a validation step cannot be completed, report what was checked and what remains unverified.
+
+---
+
+## 15. Final response
+
+At the end of a task, report only useful information:
+
+- changed files;
+- concise summary;
+- validation performed;
+- known limitations or blockers.
+
+Do not claim commit, push, deployment, or release unless the task explicitly requested it and it was actually completed.
