@@ -8,6 +8,7 @@ export const DEFAULT_APP_INFO = {
 };
 
 export const DEFAULT_GLOBAL_CONFIG = {
+  language: "en",
   notation: "sharp",
   volume: 1,
   showVolumeControl: true,

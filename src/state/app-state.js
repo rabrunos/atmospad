@@ -2,6 +2,7 @@ import { DEFAULT_GLOBAL_CONFIG, DEFAULT_PAD_CONFIG } from "../config/defaults.js
 import { notes } from "../config/notes.js";
 
 export const state = {
+  language: DEFAULT_GLOBAL_CONFIG.language,
   notation: DEFAULT_GLOBAL_CONFIG.notation,
   activePadId: null,
   stopOnThemeChange: DEFAULT_PAD_CONFIG.stopOnThemeChange,

@@ -4,9 +4,10 @@ import { toggleFullscreen } from "./browser/fullscreen.js";
 import { createMediaSessionController } from "./browser/media-session.js";
 import { createWakeLockController } from "./browser/wake-lock.js";
 import { BOUNCE_VARIATION } from "./config/constants.js";
-import { DEFAULT_APP_INFO, DEFAULT_GLOBAL_CONFIG, DEFAULT_PAD_CONFIG } from "./config/defaults.js";
+import { DEFAULT_APP_INFO, DEFAULT_PAD_CONFIG } from "./config/defaults.js";
 import { notes } from "./config/notes.js";
 import { createCloudManager } from "./cloud/cloud-manager.js";
+import { resolveInitialLanguage, setLanguage, t } from "./i18n/index.js";
 import { state } from "./state/app-state.js";
 import { openDatabase } from "./storage/indexed-db.js";
 import {
@@ -30,6 +31,7 @@ import { createGestureController } from "./input/gestures.js";
 import { createPadLoader } from "./pads/pad-loader.js";
 import { loadAppInfo, renderAppInfo } from "./ui/app-info-ui.js";
 import { cacheDom } from "./ui/dom.js";
+import { renderLocalizedUi } from "./ui/localized-ui.js";
 import { createMenuController } from "./ui/menu-controller.js";
 import { createProgressUiController } from "./ui/progress-ui.js";
 import { createPadsRenderer } from "./ui/render-pads.js";
@@ -125,6 +127,35 @@ const menuController = createMenuController({
 
 function setStatus(message) {
   setStatusMessage(dom, message);
+}
+
+function refreshLocalizedUi() {
+  renderLocalizedUi(dom);
+  renderGlobalSettingsUi(dom, state);
+  renderPadSettingsUi(dom, state);
+  renderCloudProfileUi(dom, cloudManager.getState());
+  menuController.renderThemeMenu();
+  padsRenderer.requestRender();
+  mediaSessionController.update();
+}
+
+function applyLanguage(language) {
+  state.language = setLanguage(language);
+}
+
+function changeLanguage(language) {
+  const previousLanguage = state.language;
+  applyLanguage(language);
+  refreshLocalizedUi();
+
+  if (state.language !== previousLanguage) {
+    if (db) {
+      saveGlobalConfig(db, getGlobalConfig(state));
+    } else {
+      scheduleGlobalSave();
+    }
+    setStatus(t("status.languageChanged"));
+  }
 }
 
 async function requestPersistentStorage() {
@@ -223,8 +254,12 @@ function resetAllVariations(options = {}) {
   if (options.persist) persistActivePadVariations(true);
 }
 
-function applyGlobalConfig(config = DEFAULT_GLOBAL_CONFIG) {
-  const merged = normalizeGlobalConfig(config);
+function applyGlobalConfig(config = null) {
+  const merged = normalizeGlobalConfig({
+    ...(config || {}),
+    language: resolveInitialLanguage(config?.language)
+  });
+  applyLanguage(merged.language);
   state.notation = merged.notation;
   state.volume = merged.volume;
   state.showVolumeControl = merged.showVolumeControl;
@@ -233,7 +268,9 @@ function applyGlobalConfig(config = DEFAULT_GLOBAL_CONFIG) {
   state.animateActivePad = merged.animateActivePad;
   state.swipeVariation = merged.swipeVariation;
 
+  renderLocalizedUi(dom);
   renderGlobalSettingsUi(dom, state);
+  renderCloudProfileUi(dom, cloudManager.getState());
   progressUi.updateVisibility();
   audioEngine.setVolume(state.volume);
   wakeLockController.updateWakeLock();
@@ -252,7 +289,7 @@ function applyPadConfig(config = DEFAULT_PAD_CONFIG) {
 }
 
 async function saveImportedPad(pad, options = {}) {
-  setStatus("Salvando pad no navegador...");
+  setStatus(t("status.savingPad"));
 
   const existing = state.pads.find(item => item.id === pad.id);
   const preserveExistingConfig = options.preserveExistingConfig !== false;
@@ -271,7 +308,7 @@ async function saveImportedPad(pad, options = {}) {
   await requestPersistentStorage();
   await loadPads();
   selectPad(pad.id, { force: true, stopAudio: true });
-  setStatus(`Pad importado: ${pad.manifest.name}`);
+  setStatus(t("status.padImported", { name: pad.manifest.name }));
 }
 
 async function loadPads() {
@@ -304,7 +341,7 @@ async function deleteLocalPad(padId) {
   }
 
   await loadPads();
-  setStatus(`Pad excluido localmente: ${pad.manifest.name}`);
+  setStatus(t("status.padDeletedLocal", { name: pad.manifest.name }));
 }
 
 async function saveConfigForPad(padId, config) {
@@ -323,17 +360,17 @@ async function saveConfigForPad(padId, config) {
 
 async function saveCurrentPadConfig() {
   if (!state.activePadId) {
-    setStatus("Nenhum pad selecionado.");
+    setStatus(t("status.noPadSelected"));
     return;
   }
 
   await saveConfigForPad(state.activePadId, getPadConfig(state));
-  setStatus("Configuração salva no pad atual.");
+  setStatus(t("status.padConfigSavedCurrent"));
 }
 
 async function saveAllPadsConfig() {
   if (!state.pads.length) {
-    setStatus("Nenhum pad importado.");
+    setStatus(t("status.noPadsImported"));
     return;
   }
 
@@ -349,7 +386,7 @@ async function saveAllPadsConfig() {
     await savePad(db, pad);
   }
 
-  setStatus("Configuração salva em todos os pads.");
+  setStatus(t("status.padConfigSavedAll"));
 }
 
 async function deleteSelectedPad() {
@@ -364,7 +401,7 @@ async function deleteSelectedPad() {
   state.playingNoteId = null;
   state.selectedNoteId = null;
   await loadPads();
-  setStatus(`Pad excluído: ${pad?.manifest.name || ""}`);
+  setStatus(t("status.padDeleted", { name: pad?.manifest.name || "" }));
 }
 
 function selectPad(padId, options = {}) {
@@ -538,6 +575,7 @@ function bindEvents() {
     gestureController,
     importFolderFiles: files => padLoader.importFolderFiles(files),
     importZipFile: file => padLoader.importZipFile(file),
+    onLanguageChange: changeLanguage,
     onSettingsClick: menuController.onSettingsClick,
     onThemeMenuClick: menuController.onThemeMenuClick,
     progressUi,
@@ -566,10 +604,12 @@ function bindEvents() {
 
 async function init() {
   cacheDom(dom);
+  applyLanguage(resolveInitialLanguage());
+  renderLocalizedUi(dom);
   padsRenderer.setupPads();
   bindEvents();
   applyPadConfig(DEFAULT_PAD_CONFIG);
-  applyGlobalConfig(DEFAULT_GLOBAL_CONFIG);
+  applyGlobalConfig();
   renderAppInfo(dom, DEFAULT_APP_INFO);
   renderCloudProfileUi(dom, cloudManager.getState());
   menuController.renderThemeMenu();
@@ -578,11 +618,11 @@ async function init() {
 
   try {
     db = await openDatabase();
-    applyGlobalConfig(await loadGlobalConfig(db) || DEFAULT_GLOBAL_CONFIG);
+    applyGlobalConfig(await loadGlobalConfig(db));
     await loadPads();
   } catch (error) {
     console.error(error);
-    setStatus(`Erro ao abrir biblioteca local: ${error.message}`);
+    setStatus(t("status.localLibraryOpenError", { message: error.message }));
     menuController.renderThemeMenu();
     padsRenderer.requestRender();
   }

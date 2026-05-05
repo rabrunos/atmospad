@@ -1,4 +1,5 @@
 import { buildPadFromEntries } from "./pad-parser.js";
+import { t } from "../i18n/index.js";
 
 let zipLoadPromise = null;
 
@@ -11,7 +12,7 @@ export async function ensureZipLibrary() {
       script.src = "https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js";
       script.async = true;
       script.onload = () => resolve(window.JSZip);
-      script.onerror = () => reject(new Error("Não foi possível carregar o leitor de ZIP."));
+      script.onerror = () => reject(new Error(t("errors.zipReaderLoad")));
       document.head.appendChild(script);
     });
   }
@@ -21,7 +22,7 @@ export async function ensureZipLibrary() {
 
 export function createPadLoader({ setStatus, saveImportedPad }) {
   async function importZipFile(file) {
-    setStatus("Lendo ZIP...");
+    setStatus(t("status.readingZip"));
     const JSZip = await ensureZipLibrary();
     const zip = await JSZip.loadAsync(await file.arrayBuffer());
 
@@ -41,7 +42,7 @@ export function createPadLoader({ setStatus, saveImportedPad }) {
     const files = Array.from(fileList);
     if (!files.length) return;
 
-    setStatus("Lendo pasta...");
+    setStatus(t("status.readingFolder"));
 
     const entries = files.map(file => ({
       path: file.webkitRelativePath || file.name,
@@ -51,7 +52,7 @@ export function createPadLoader({ setStatus, saveImportedPad }) {
       blob: () => file
     }));
 
-    const pad = await buildPadFromEntries(entries, files[0].webkitRelativePath?.split("/")[0] || "Pasta local");
+    const pad = await buildPadFromEntries(entries, files[0].webkitRelativePath?.split("/")[0] || t("import.localFolderSource"));
     await saveImportedPad(pad);
   }
 
@@ -59,14 +60,14 @@ export function createPadLoader({ setStatus, saveImportedPad }) {
     if (!url) return;
 
     if (!navigator.onLine) {
-      setStatus("Voce esta offline. Importe um ZIP local ou reconecte para importar por link.");
+      setStatus(t("status.offlineImportLink"));
       return;
     }
 
-    setStatus("Baixando ZIP...");
+    setStatus(t("status.downloadingZip"));
     const response = await fetch(url, { mode: "cors" });
 
-    if (!response.ok) throw new Error(`Falha ao baixar ZIP: ${response.status}`);
+    if (!response.ok) throw new Error(t("errors.zipDownloadFailed", { status: response.status }));
 
     const blob = await response.blob();
     const file = new File([blob], "pad-importado.zip", { type: blob.type || "application/zip" });

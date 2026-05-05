@@ -1,4 +1,5 @@
 import { clamp } from "../utils/math.js";
+import { t } from "../i18n/index.js";
 
 export function createAudioEngine({
   getAudioFile,
@@ -90,7 +91,7 @@ export function createAudioEngine({
           URL.revokeObjectURL(fadeOutUrl);
         }
         this.current = null;
-        setStatus("O navegador bloqueou o áudio. Toque novamente no pad.");
+        setStatus(t("status.browserBlockedAudio"));
         return false;
       }
     },
@@ -277,7 +278,7 @@ export function createAudioEngine({
         startProgressTimer();
         return true;
       } catch {
-        setStatus("O navegador bloqueou o áudio. Toque novamente no pad.");
+        setStatus(t("status.browserBlockedAudio"));
         return false;
       }
     },

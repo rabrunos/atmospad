@@ -1,3 +1,5 @@
+import { t } from "../i18n/index.js";
+
 const DEFAULT_CONFIG_URL = "./assets/data/cloud-config.json";
 const DEFAULT_CONFIG = {
   googleClientId: "",
@@ -33,7 +35,7 @@ function loadScript(src) {
     script.async = true;
     script.defer = true;
     script.onload = resolve;
-    script.onerror = () => reject(new Error("Nao foi possivel carregar o Google Identity Services."));
+    script.onerror = () => reject(new Error(t("errors.gisLoad")));
     document.head.appendChild(script);
   });
 
@@ -167,8 +169,8 @@ export class AtmosPadCloudSync extends EventTarget {
 
   async signIn(prompt = "select_account") {
     if (!this.ready) await this.init();
-    if (!this.configured) throw new Error("Configure o Google OAuth Client ID em assets/data/cloud-config.json.");
-    if (!this.tokenClient) throw new Error("Google Identity Services indisponivel.");
+    if (!this.configured) throw new Error(t("errors.oauthClientRequired"));
+    if (!this.tokenClient) throw new Error(t("errors.gisUnavailable"));
 
     await new Promise((resolve, reject) => {
       this.pendingAuth = { resolve, reject };
@@ -211,7 +213,7 @@ export class AtmosPadCloudSync extends EventTarget {
       const response = await fetch(USERINFO_URL, {
         headers: { Authorization: `Bearer ${this.accessToken}` }
       });
-      if (!response.ok) throw new Error("Perfil indisponivel.");
+      if (!response.ok) throw new Error(t("errors.profileUnavailable"));
       this.profile = await response.json();
     } catch {
       this.profile = null;
@@ -235,7 +237,7 @@ export class AtmosPadCloudSync extends EventTarget {
       this.expiresAt = 0;
       this.status = "token-expired";
       this.emitState();
-      throw new Error("Sessao Google expirada. Entre novamente.");
+      throw new Error(t("errors.googleSessionExpired"));
     }
 
     return response;
@@ -250,7 +252,7 @@ export class AtmosPadCloudSync extends EventTarget {
     do {
       const url = `${DRIVE_API_URL}/files?spaces=appDataFolder&pageSize=100&q=${q}&fields=${fields}${pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : ""}`;
       const response = await this.apiFetch(url);
-      if (!response.ok) throw new Error(`Falha ao listar nuvem: ${response.status}`);
+      if (!response.ok) throw new Error(t("errors.cloudListFailed", { status: response.status }));
       const data = await response.json();
       files.push(...(data.files || []).map(parseBackupFile));
       pageToken = data.nextPageToken || "";
@@ -265,7 +267,7 @@ export class AtmosPadCloudSync extends EventTarget {
     const fields = encodeURIComponent("files(id,name,size,modifiedTime,appProperties)");
     const url = `${DRIVE_API_URL}/files?spaces=appDataFolder&pageSize=1&q=${q}&fields=${fields}`;
     const response = await this.apiFetch(url);
-    if (!response.ok) throw new Error(`Falha ao buscar backup: ${response.status}`);
+    if (!response.ok) throw new Error(t("errors.cloudBackupSearchFailed", { status: response.status }));
     const data = await response.json();
     return data.files?.[0] ? parseBackupFile(data.files[0]) : null;
   }
@@ -300,10 +302,10 @@ export class AtmosPadCloudSync extends EventTarget {
       body: JSON.stringify(metadata)
     });
 
-    if (!response.ok) throw new Error(`Falha ao iniciar upload: ${response.status}`);
+    if (!response.ok) throw new Error(t("errors.cloudUploadStartFailed", { status: response.status }));
 
     const uploadUrl = response.headers.get("Location");
-    if (!uploadUrl) throw new Error("Google Drive nao retornou URL de upload.");
+    if (!uploadUrl) throw new Error(t("errors.cloudMissingUploadUrl"));
 
     const uploaded = await this.uploadBlob(uploadUrl, blob, onProgress);
     return parseBackupFile(uploaded);
@@ -338,10 +340,10 @@ export class AtmosPadCloudSync extends EventTarget {
           this.emitState();
         }
 
-        reject(new Error(`Falha no upload: ${xhr.status}`));
+        reject(new Error(t("errors.cloudUploadFailed", { status: xhr.status })));
       });
-      xhr.addEventListener("error", () => reject(new Error("Falha de rede durante upload.")));
-      xhr.addEventListener("abort", () => reject(new Error("Upload cancelado.")));
+      xhr.addEventListener("error", () => reject(new Error(t("errors.cloudUploadNetwork"))));
+      xhr.addEventListener("abort", () => reject(new Error(t("errors.cloudUploadCanceled"))));
       xhr.send(blob);
     }));
   }
@@ -375,10 +377,10 @@ export class AtmosPadCloudSync extends EventTarget {
           this.emitState();
         }
 
-        reject(new Error(`Falha no download: ${xhr.status}`));
+        reject(new Error(t("errors.cloudDownloadFailed", { status: xhr.status })));
       });
-      xhr.addEventListener("error", () => reject(new Error("Falha de rede durante download.")));
-      xhr.addEventListener("abort", () => reject(new Error("Download cancelado.")));
+      xhr.addEventListener("error", () => reject(new Error(t("errors.cloudDownloadNetwork"))));
+      xhr.addEventListener("abort", () => reject(new Error(t("errors.cloudDownloadCanceled"))));
       xhr.send();
     }));
   }
@@ -389,7 +391,7 @@ export class AtmosPadCloudSync extends EventTarget {
     });
 
     if (!response.ok && response.status !== 404) {
-      throw new Error(`Falha ao excluir backup: ${response.status}`);
+      throw new Error(t("errors.cloudDeleteFailed", { status: response.status }));
     }
   }
 

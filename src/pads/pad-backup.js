@@ -1,4 +1,5 @@
 import { DEFAULT_PAD_CONFIG } from "../config/defaults.js";
+import { t } from "../i18n/index.js";
 import { normalizeVariationByNote } from "./pad-config.js";
 import { ensureZipLibrary } from "./pad-loader.js";
 import { buildPadFromEntries } from "./pad-parser.js";
@@ -7,7 +8,7 @@ function padManifestForBackup(pad) {
   return {
     id: pad.id,
     name: pad.manifest?.name || pad.id,
-    creator: pad.manifest?.creator || "Criador desconhecido",
+    creator: pad.manifest?.creator || t("padMetadata.unknownCreator"),
     version: pad.manifest?.version || "1.0.0",
     updatedAt: pad.manifest?.updatedAt || "",
     updateUrl: pad.manifest?.updateUrl || ""

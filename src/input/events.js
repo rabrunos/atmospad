@@ -1,3 +1,5 @@
+import { t } from "../i18n/index.js";
+
 export function bindAppEvents(options) {
   const {
     audioEngine,
@@ -8,6 +10,7 @@ export function bindAppEvents(options) {
     gestureController,
     importFolderFiles,
     importZipFile,
+    onLanguageChange,
     onSettingsClick,
     onThemeMenuClick,
     progressUi,
@@ -81,7 +84,7 @@ export function bindAppEvents(options) {
     try {
       await ensureCloudSignedIn();
       await refreshCloudPads();
-      setStatus("Google Drive conectado.");
+      setStatus(t("status.googleConnected"));
     } catch (error) {
       console.error(error);
       setStatus(error.message);
@@ -89,6 +92,7 @@ export function bindAppEvents(options) {
   });
 
   dom.googleSignOutButton.addEventListener("click", signOutCloud);
+  dom.languageSelect.addEventListener("change", () => onLanguageChange(dom.languageSelect.value));
   dom.notationToggle.addEventListener("click", toggleNotation);
 
   dom.stopOnThemeChange.addEventListener("click", () => {
@@ -176,7 +180,7 @@ export function bindAppEvents(options) {
     try {
       await toggleFullscreen();
     } catch {
-      setStatus("Tela cheia não foi permitida pelo navegador.");
+      setStatus(t("status.fullscreenDenied"));
     }
   });
 
@@ -222,6 +226,6 @@ export function bindAppEvents(options) {
 
   window.addEventListener("error", event => {
     console.error(event.error || event.message);
-    setStatus(`Erro no app: ${event.message}`);
+    setStatus(t("status.appError", { message: event.message }));
   });
 }

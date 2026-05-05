@@ -1,4 +1,5 @@
 import { renderThemeMenu as renderThemeMenuUi } from "./render-menus.js";
+import { t } from "../i18n/index.js";
 
 export function createMenuController({
   dom,
@@ -127,7 +128,7 @@ export function createMenuController({
         await padLoader.importZipLink(input?.value.trim());
       } catch (error) {
         console.error(error);
-        setStatus(`${error.message}. Se for Drive/OneDrive, pode ser bloqueio de CORS; use ZIP local.`);
+        setStatus(t("status.cloudZipCors", { message: error.message }));
       }
       return;
     }
@@ -136,7 +137,7 @@ export function createMenuController({
       try {
         cloudImportOpen = true;
         await cloudManager.refresh();
-        setStatus("Lista da nuvem atualizada.");
+        setStatus(t("status.cloudListUpdated"));
       } catch (error) {
         console.error(error);
         setStatus(error.message);
@@ -152,7 +153,7 @@ export function createMenuController({
         await padLoader.importZipLink(pad.manifest.updateUrl);
       } catch (error) {
         console.error(error);
-        setStatus(`${error.message}. Não foi possível atualizar o pad.`);
+        setStatus(t("status.padUpdateError", { message: error.message }));
       }
       return;
     }

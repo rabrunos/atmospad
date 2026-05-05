@@ -1,9 +1,11 @@
 import { DEFAULT_GLOBAL_CONFIG, DEFAULT_PAD_CONFIG } from "../config/defaults.js";
 import { notes } from "../config/notes.js";
+import { resolveSupportedLanguage } from "../i18n/index.js";
 import { clamp } from "../utils/math.js";
 
 export function getGlobalConfig(state) {
   return {
+    language: state.language,
     notation: state.notation,
     volume: state.volume,
     showVolumeControl: state.showVolumeControl,
@@ -27,6 +29,7 @@ export function normalizeGlobalConfig(config = DEFAULT_GLOBAL_CONFIG) {
   const merged = { ...DEFAULT_GLOBAL_CONFIG, ...config };
 
   return {
+    language: resolveSupportedLanguage(merged.language) || DEFAULT_GLOBAL_CONFIG.language,
     notation: merged.notation === "flat" ? "flat" : "sharp",
     volume: clamp(Number(merged.volume ?? 1), 0, 1),
     showVolumeControl: Boolean(merged.showVolumeControl),

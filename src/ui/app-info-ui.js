@@ -1,5 +1,6 @@
 import { APP_INFO_URL } from "../config/constants.js";
 import { DEFAULT_APP_INFO } from "../config/defaults.js";
+import { t } from "../i18n/index.js";
 
 function createExternalLink(text, url) {
   const link = document.createElement("a");
@@ -17,7 +18,7 @@ function setTextOrLink(container, text, url) {
 export async function loadAppInfo() {
   try {
     const response = await fetch(APP_INFO_URL, { cache: "no-cache" });
-    if (!response.ok) throw new Error("app-info indisponivel");
+    if (!response.ok) throw new Error(t("errors.appInfoUnavailable"));
     const info = await response.json();
     return { ...DEFAULT_APP_INFO, ...info };
   } catch (error) {

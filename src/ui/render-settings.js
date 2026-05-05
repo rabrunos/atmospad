@@ -1,3 +1,5 @@
+import { t } from "../i18n/index.js";
+
 export function updateSwitch(button, enabled) {
   button.classList.toggle("active", enabled);
 }
@@ -8,7 +10,7 @@ export function updateAnimateActivePad(dom, state) {
 
 export function updateWakeButton(dom, state) {
   dom.wakeButton.classList.toggle("active", state.keepScreenAwake);
-  dom.wakeButton.setAttribute("aria-label", state.keepScreenAwake ? "Desativar manter tela acesa" : "Ativar manter tela acesa");
+  dom.wakeButton.setAttribute("aria-label", state.keepScreenAwake ? t("shell.wakeDisable") : t("shell.wakeEnable"));
 }
 
 export function updateVolumeUi(dom, state) {
@@ -22,6 +24,7 @@ export function updateVolumeUi(dom, state) {
 export function renderGlobalSettingsUi(dom, state) {
   dom.sharpOption.classList.toggle("active", state.notation === "sharp");
   dom.flatOption.classList.toggle("active", state.notation === "flat");
+  dom.languageSelect.value = state.language;
   updateSwitch(dom.showVolumeControl, state.showVolumeControl);
   updateSwitch(dom.showProgressControl, state.showProgressControl);
   updateSwitch(dom.keepScreenAwake, state.keepScreenAwake);
@@ -63,20 +66,20 @@ export function renderCloudProfile(dom, cloudState) {
   }
 
   if (!configured) {
-    dom.cloudAccountName.textContent = "Google Drive nao configurado";
-    dom.cloudAccountStatus.textContent = "Informe o OAuth Client ID em assets/data/cloud-config.json.";
-    dom.cloudStatusLine.textContent = "A nuvem fica desativada ate configurar o Client ID.";
+    dom.cloudAccountName.textContent = t("cloud.notConfiguredName");
+    dom.cloudAccountStatus.textContent = t("cloud.notConfiguredStatus");
+    dom.cloudStatusLine.textContent = t("cloud.notConfiguredLine");
     return;
   }
 
   if (signedIn) {
-    dom.cloudAccountName.textContent = profile?.name || "Google conectado";
-    dom.cloudAccountStatus.textContent = "Pasta privada do app no Drive.";
-    dom.cloudStatusLine.textContent = "Backups manuais por pad. Mantenha o app aberto durante upload/download.";
+    dom.cloudAccountName.textContent = profile?.name || t("cloud.connectedName");
+    dom.cloudAccountStatus.textContent = t("cloud.connectedStatus");
+    dom.cloudStatusLine.textContent = t("cloud.connectedLine");
     return;
   }
 
-  dom.cloudAccountName.textContent = "Google Drive opcional";
-  dom.cloudAccountStatus.textContent = "Funciona sem login.";
-  dom.cloudStatusLine.textContent = "Use para salvar/restaurar pads na pasta privada do app.";
+  dom.cloudAccountName.textContent = t("cloud.defaultName");
+  dom.cloudAccountStatus.textContent = t("cloud.defaultStatus");
+  dom.cloudStatusLine.textContent = t("cloud.defaultLine");
 }

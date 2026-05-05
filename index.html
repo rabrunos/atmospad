@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
@@ -22,11 +22,11 @@
       </div>
 
       <div class="theme-picker" id="themePicker">
-        <button class="theme-button" id="themeButton" type="button">Nenhum pad</button>
+        <button class="theme-button" id="themeButton" type="button" data-i18n="shell.noPad">No pad</button>
         <div class="menu theme-menu" id="themeMenu"></div>
       </div>
 
-      <button class="icon-button active" id="wakeButton" type="button" aria-label="Desativar manter tela acesa">
+      <button class="icon-button active" id="wakeButton" type="button" aria-label="Disable keep screen awake" data-i18n-aria-label="shell.wakeDisable">
         <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M9 21h6"></path>
           <path d="M9 18h6"></path>
@@ -34,7 +34,7 @@
         </svg>
       </button>
 
-      <button class="icon-button" id="fullscreenButton" type="button" aria-label="Tela cheia">
+      <button class="icon-button" id="fullscreenButton" type="button" aria-label="Fullscreen" data-i18n-aria-label="shell.fullscreen">
         <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M8 3H5a2 2 0 0 0-2 2v3"></path>
           <path d="M16 3h3a2 2 0 0 1 2 2v3"></path>
@@ -44,7 +44,7 @@
       </button>
 
       <div class="settings" id="settings">
-        <button class="icon-button" id="settingsButton" type="button" aria-label="Configurações">
+        <button class="icon-button" id="settingsButton" type="button" aria-label="Settings" data-i18n-aria-label="shell.settings">
           <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z"></path>
             <path d="M19.43 12.98c.04-.32.07-.65.07-.98s-.02-.66-.07-.98l2.11-1.65a.5.5 0 0 0 .12-.64l-2-3.46a.5.5 0 0 0-.6-.22l-2.49 1a7.28 7.28 0 0 0-1.7-.98L14.5 2.42A.5.5 0 0 0 14 2h-4a.5.5 0 0 0-.5.42L9.13 5.07c-.61.24-1.18.56-1.7.98l-2.49-1a.5.5 0 0 0-.6.22l-2 3.46a.5.5 0 0 0 .12.64l2.11 1.65c-.04.32-.07.65-.07.98s.02.66.07.98l-2.11 1.65a.5.5 0 0 0-.12.64l2 3.46a.5.5 0 0 0 .6.22l2.49-1c.52.42 1.09.74 1.7.98l.37 2.65a.5.5 0 0 0 .5.42h4a.5.5 0 0 0 .5-.42l.37-2.65c.61-.24 1.18-.56 1.7-.98l2.49 1a.5.5 0 0 0 .6-.22l2-3.46a.5.5 0 0 0-.12-.64l-2.11-1.65Z"></path>
@@ -73,91 +73,98 @@
               <path d="M8.53 16.11a6 6 0 0 1 6.95 0"></path>
               <circle cx="12" cy="20" r="1" fill="currentColor" stroke="none"></circle>
             </svg>
-            <span>Sem conexão — pads locais funcionam normalmente.</span>
+            <span data-i18n="settings.offlineStatus">No connection - local pads keep working normally.</span>
           </div>
 
           <div class="setting cloud-profile">
-            <div class="setting-label">Nuvem</div>
+            <div class="setting-label" data-i18n="settings.cloud">Cloud</div>
             <div class="cloud-account">
               <div class="cloud-avatar" id="cloudAvatar" aria-hidden="true">G</div>
               <div class="cloud-account-copy">
-                <div class="cloud-account-name" id="cloudAccountName">Google Drive opcional</div>
-                <div class="cloud-account-status" id="cloudAccountStatus">Funciona sem login.</div>
+                <div class="cloud-account-name" id="cloudAccountName">Google Drive optional</div>
+                <div class="cloud-account-status" id="cloudAccountStatus">Works without login.</div>
               </div>
             </div>
             <div class="cloud-actions">
-              <button class="menu-button primary" id="googleSignInButton" type="button">Entrar com Google</button>
-              <button class="menu-button secondary hidden" id="googleSignOutButton" type="button">Sair</button>
+              <button class="menu-button primary" id="googleSignInButton" type="button" data-i18n="cloud.signIn">Sign in with Google</button>
+              <button class="menu-button secondary hidden" id="googleSignOutButton" type="button" data-i18n="cloud.signOut">Sign out</button>
             </div>
             <div class="status-line" id="cloudStatusLine"></div>
           </div>
 
           <div class="setting">
-            <div class="setting-label">Configurações</div>
-            <button class="notation-toggle" id="notationToggle" type="button" aria-label="Alternar sustenido e bemol">
+            <div class="setting-label" data-i18n="settings.general">Settings</div>
+            <label class="select-row" for="languageSelect">
+              <span data-i18n="settings.language">Language</span>
+              <select class="language-select" id="languageSelect" aria-label="Language" data-i18n-aria-label="settings.language">
+                <option value="pt-BR">Português (Brasil)</option>
+                <option value="en">English</option>
+              </select>
+            </label>
+            <button class="notation-toggle" id="notationToggle" type="button" aria-label="Toggle sharp and flat" data-i18n-aria-label="settings.notationToggle">
               <span class="notation-option active" id="sharpOption">♯</span>
               <span class="notation-option" id="flatOption">♭</span>
             </button>
             <div class="switch-row">
-              <span>Mostrar volume</span>
-              <button class="switch active" id="showVolumeControl" type="button" aria-label="Mostrar volume">
+              <span data-i18n="settings.showVolume">Show volume</span>
+              <button class="switch active" id="showVolumeControl" type="button" aria-label="Show volume" data-i18n-aria-label="settings.showVolume">
                 <span class="switch-knob"></span>
               </button>
             </div>
             <div class="switch-row">
-              <span>Mostrar barra de progresso</span>
-              <button class="switch" id="showProgressControl" type="button" aria-label="Mostrar barra de progresso">
+              <span data-i18n="settings.showProgress">Show progress bar</span>
+              <button class="switch" id="showProgressControl" type="button" aria-label="Show progress bar" data-i18n-aria-label="settings.showProgress">
                 <span class="switch-knob"></span>
               </button>
             </div>
             <div class="switch-row">
-              <span>Manter tela acesa</span>
-              <button class="switch active" id="keepScreenAwake" type="button" aria-label="Manter tela acesa">
+              <span data-i18n="settings.keepScreenAwake">Keep screen awake</span>
+              <button class="switch active" id="keepScreenAwake" type="button" aria-label="Keep screen awake" data-i18n-aria-label="settings.keepScreenAwake">
                 <span class="switch-knob"></span>
               </button>
             </div>
             <div class="switch-row">
-              <span>Animar pad ativo</span>
-              <button class="switch" id="animateActivePad" type="button" aria-label="Animar pad ativo">
+              <span data-i18n="settings.animateActivePad">Animate active pad</span>
+              <button class="switch" id="animateActivePad" type="button" aria-label="Animate active pad" data-i18n-aria-label="settings.animateActivePad">
                 <span class="switch-knob"></span>
               </button>
             </div>
             <div class="switch-row">
-              <span>Trocar variação por swipe</span>
-              <button class="switch active" id="swipeVariation" type="button" aria-label="Trocar variação por swipe">
+              <span data-i18n="settings.swipeVariation">Change variation by swipe</span>
+              <button class="switch active" id="swipeVariation" type="button" aria-label="Change variation by swipe" data-i18n-aria-label="settings.swipeVariation">
                 <span class="switch-knob"></span>
               </button>
             </div>
           </div>
 
           <div class="setting">
-            <div class="setting-label">Configurações do Pad</div>
+            <div class="setting-label" data-i18n="settings.pad">Pad Settings</div>
             <div class="switch-row">
-              <span>Parar nota atual ao trocar pad</span>
-              <button class="switch active" id="stopOnThemeChange" type="button" aria-label="Parar nota atual ao trocar pad">
+              <span data-i18n="settings.stopOnThemeChange">Stop current note when changing pad</span>
+              <button class="switch active" id="stopOnThemeChange" type="button" aria-label="Stop current note when changing pad" data-i18n-aria-label="settings.stopOnThemeChange">
                 <span class="switch-knob"></span>
               </button>
             </div>
             <div class="switch-row">
-              <span>Resetar variação da nota anterior</span>
-              <button class="switch" id="resetVariationOnLeave" type="button" aria-label="Resetar variação da nota anterior">
+              <span data-i18n="settings.resetVariationOnLeave">Reset previous note variation</span>
+              <button class="switch" id="resetVariationOnLeave" type="button" aria-label="Reset previous note variation" data-i18n-aria-label="settings.resetVariationOnLeave">
                 <span class="switch-knob"></span>
               </button>
             </div>
           </div>
 
           <div class="setting">
-            <div class="setting-label">Loop</div>
+            <div class="setting-label" data-i18n="settings.loop">Loop</div>
             <div class="range-row">
               <div class="range-head">
-                <span>Fade do loop</span>
+                <span data-i18n="settings.loopFade">Loop fade</span>
                 <span class="range-value" id="loopFadeValue">0s</span>
               </div>
               <input class="range-input" id="loopFadeSeconds" type="range" min="0" max="30" step="0.5" value="0" />
             </div>
             <div class="range-row">
               <div class="range-head">
-                <span>Fade ao trocar nota</span>
+                <span data-i18n="settings.noteSwitchFade">Fade when changing note</span>
                 <span class="range-value" id="noteSwitchFadeValue">0s</span>
               </div>
               <input class="range-input" id="noteSwitchFadeSeconds" type="range" min="0" max="30" step="0.5" value="0" />
@@ -165,31 +172,31 @@
           </div>
 
           <div class="setting">
-            <div class="setting-label">Salvar configuração do pad</div>
+            <div class="setting-label" data-i18n="settings.savePadConfig">Save pad configuration</div>
             <div class="import-actions">
-              <button class="menu-button primary" id="saveCurrentPadConfigButton" type="button">Salvar nesse pad</button>
-              <button class="menu-button secondary" id="saveAllPadsConfigButton" type="button">Salvar em todos</button>
+              <button class="menu-button primary" id="saveCurrentPadConfigButton" type="button" data-i18n="settings.saveCurrentPad">Save to this pad</button>
+              <button class="menu-button secondary" id="saveAllPadsConfigButton" type="button" data-i18n="settings.saveAllPads">Save to all</button>
             </div>
             <div class="status-line" id="statusLine"></div>
           </div>
 
-          <div class="setting app-info" aria-label="Informações do app">
-            <div class="setting-label">Informações do app</div>
+          <div class="setting app-info" aria-label="App info" data-i18n-aria-label="settings.appInfo">
+            <div class="setting-label" data-i18n="settings.appInfo">App info</div>
             <dl class="app-info-list">
               <div class="app-info-row">
-                <dt>Criado por</dt>
+                <dt data-i18n="settings.appInfoCreator">Created by</dt>
                 <dd><span id="appCreator">Rafael Bruno</span></dd>
               </div>
               <div class="app-info-row">
-                <dt>Versão</dt>
+                <dt data-i18n="settings.appInfoVersion">Version</dt>
                 <dd id="appVersion">0.7.4</dd>
               </div>
               <div class="app-info-row">
-                <dt>Atualizado em</dt>
+                <dt data-i18n="settings.appInfoUpdatedAt">Updated at</dt>
                 <dd id="appUpdatedAt">2026-05-05</dd>
               </div>
               <div class="app-info-row hidden" id="appGithubRow">
-                <dt>GitHub</dt>
+                <dt data-i18n="settings.appInfoGithub">GitHub</dt>
                 <dd><span id="appGithub">AtmosPad</span></dd>
               </div>
             </dl>
@@ -222,17 +229,17 @@
             </span>
           </div>
         </div>
-        <input class="volume-input" id="volumeSlider" type="range" min="0" max="100" step="1" value="100" aria-label="Volume do AtmosPad" />
+        <input class="volume-input" id="volumeSlider" type="range" min="0" max="100" step="1" value="100" aria-label="AtmosPad volume" data-i18n-aria-label="shell.volumeLabel" />
       </div>
 
       <div class="control-strip hidden" id="progressStrip">
-        <span class="control-label">Pad</span>
+        <span class="control-label" data-i18n="shell.progressLabel">Pad</span>
         <input class="control-range" id="progressSlider" type="range" min="0" max="1000" step="1" value="0" disabled />
         <span class="control-value" id="progressValue">0:00 / 0:00</span>
       </div>
     </section>
 
-    <section class="pad-grid" id="padGrid" aria-label="Pads de notas"></section>
+    <section class="pad-grid" id="padGrid" aria-label="Note pads" data-i18n-aria-label="shell.padGridLabel"></section>
   </main>
 
   <div class="toast" id="toast"></div>

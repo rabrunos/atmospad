@@ -1,3 +1,5 @@
+import { t } from "../i18n/index.js";
+
 export function updateConnectivityUi(dom, isOnline) {
   dom.offlineStatus.classList.toggle("hidden", isOnline);
   dom.offlineHeaderIcon.classList.toggle("hidden", isOnline);
@@ -8,11 +10,11 @@ export function initConnectivity(dom, setStatus) {
 
   window.addEventListener("online", () => {
     updateConnectivityUi(dom, true);
-    setStatus("Conexao restaurada.");
+    setStatus(t("status.connectionRestored"));
   });
 
   window.addEventListener("offline", () => {
     updateConnectivityUi(dom, false);
-    setStatus("Voce esta offline. Pads locais continuam funcionando.");
+    setStatus(t("status.offline"));
   });
 }

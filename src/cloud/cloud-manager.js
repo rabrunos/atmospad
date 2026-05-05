@@ -1,5 +1,6 @@
 import { AtmosPadCloudSync } from "./cloud-sync.js";
 import { CLOUD_CONFIG_URL } from "../config/constants.js";
+import { t } from "../i18n/index.js";
 import { buildPadFromCloudBlob as buildPadFromCloudBackup, createPadBackupBlob as createPadBackupPackage } from "../pads/pad-backup.js";
 import { formatBytes } from "../utils/format.js";
 
@@ -46,8 +47,8 @@ export function createCloudManager({ setStatus, saveImportedPad, onUpdate }) {
   }
 
   async function ensureSignedIn() {
-    if (!cloudSync) throw new Error("Sincronizacao com Google Drive indisponivel.");
-    if (!cloudState.configured) throw new Error("Configure o Google OAuth Client ID em assets/data/cloud-config.json.");
+    if (!cloudSync) throw new Error(t("errors.gisUnavailable"));
+    if (!cloudState.configured) throw new Error(t("errors.oauthClientRequired"));
     if (!cloudState.signedIn) {
       cloudState = await cloudSync.signIn();
       onUpdate();
@@ -66,7 +67,7 @@ export function createCloudManager({ setStatus, saveImportedPad, onUpdate }) {
     if (!pad || cloudOperations.has(pad.id)) return;
 
     await ensureSignedIn();
-    setOperation(pad.id, { type: "upload", progress: 0, text: "Preparando pacote" });
+    setOperation(pad.id, { type: "upload", progress: 0, textKey: "cloud.operationPreparePackage" });
 
     try {
       const blob = await createPadBackupPackage(pad, {
@@ -75,12 +76,18 @@ export function createCloudManager({ setStatus, saveImportedPad, onUpdate }) {
           setOperation(pad.id, {
             type: "upload",
             progress: Math.round(percent * 0.35),
-            text: `Compactando ${percent}%`
+            textKey: "cloud.operationCompressing",
+            textValues: { percent }
           });
         }
       });
 
-      setOperation(pad.id, { type: "upload", progress: 35, text: `Enviando ${formatBytes(blob.size)}` });
+      setOperation(pad.id, {
+        type: "upload",
+        progress: 35,
+        textKey: "cloud.operationUploadingSize",
+        textValues: { size: formatBytes(blob.size) }
+      });
 
       const backup = await cloudSync.uploadPadBackup({
         pad,
@@ -90,16 +97,17 @@ export function createCloudManager({ setStatus, saveImportedPad, onUpdate }) {
           setOperation(pad.id, {
             type: "upload",
             progress: 35 + Math.round((progress.percent || 0) * 0.65),
-            text: `Enviando ${progress.percent || 0}%`
+            textKey: "cloud.operationUploadingPercent",
+            textValues: { percent: progress.percent || 0 }
           });
         }
       });
 
       cloudPadMap.set(pad.id, backup);
-      setStatus(`Backup salvo na nuvem: ${pad.manifest.name}`);
+      setStatus(t("status.backupSaved", { name: pad.manifest.name }));
     } catch (error) {
       console.error(error);
-      setStatus(`${error.message}. Tente entrar novamente e mantenha o app aberto.`);
+      setStatus(t("status.cloudRetry", { message: error.message }));
     } finally {
       clearOperation(pad.id);
     }
@@ -113,7 +121,8 @@ export function createCloudManager({ setStatus, saveImportedPad, onUpdate }) {
     setOperation(padId, {
       type: "download",
       progress: 0,
-      text: `Baixando ${file.size ? formatBytes(file.size) : "pad"}`
+      textKey: "cloud.operationDownloadingSize",
+      textValues: { size: file.size ? formatBytes(file.size) : t("common.fallbackPadSize") }
     });
 
     try {
@@ -121,17 +130,18 @@ export function createCloudManager({ setStatus, saveImportedPad, onUpdate }) {
         setOperation(padId, {
           type: "download",
           progress: progress.percent || 0,
-          text: `Baixando ${progress.percent || 0}%`
+          textKey: "cloud.operationDownloadingPercent",
+          textValues: { percent: progress.percent || 0 }
         });
       });
 
       const pad = await buildPadFromCloudBackup(blob, file.name);
       await saveImportedPad(pad, { preserveExistingConfig: false });
       cloudPadMap.set(pad.id, file);
-      setStatus(`Pad restaurado da nuvem: ${pad.manifest.name}`);
+      setStatus(t("status.padRestoredCloud", { name: pad.manifest.name }));
     } catch (error) {
       console.error(error);
-      setStatus(`${error.message}. Nao foi possivel restaurar da nuvem.`);
+      setStatus(t("status.cloudRestoreError", { message: error.message }));
     } finally {
       clearOperation(padId);
     }
@@ -142,16 +152,16 @@ export function createCloudManager({ setStatus, saveImportedPad, onUpdate }) {
     if (!file?.fileId || cloudOperations.has(padId)) return;
 
     await ensureSignedIn();
-    setOperation(padId, { type: "delete", progress: 0, text: "Excluindo da nuvem" });
+    setOperation(padId, { type: "delete", progress: 0, textKey: "cloud.operationDeleting" });
 
     try {
       await cloudSync.deletePadBackup(file.fileId);
       cloudPadMap.delete(padId);
-      setStatus("Backup excluido da nuvem.");
+      setStatus(t("status.backupDeleted"));
       return true;
     } catch (error) {
       console.error(error);
-      setStatus(`${error.message}. Nao foi possivel excluir da nuvem.`);
+      setStatus(t("status.cloudDeleteError", { message: error.message }));
       return false;
     } finally {
       clearOperation(padId);
@@ -163,7 +173,7 @@ export function createCloudManager({ setStatus, saveImportedPad, onUpdate }) {
     await cloudSync.signOut();
     cloudPadMap = new Map();
     onUpdate();
-    setStatus("Google Drive desconectado.");
+    setStatus(t("status.googleDisconnected"));
   }
 
   function comparePadVersions(pad, cloudFile) {
@@ -187,16 +197,19 @@ export function createCloudManager({ setStatus, saveImportedPad, onUpdate }) {
 
   function getPadCloudStatus(pad) {
     const operation = cloudOperations.get(pad.id);
-    if (operation) return { state: "syncing", label: operation.text, operation };
+    if (operation) {
+      const label = operation.textKey ? t(operation.textKey, operation.textValues) : operation.text || "";
+      return { state: "syncing", label, operation };
+    }
 
     const cloudFile = cloudPadMap.get(pad.id);
     const comparison = comparePadVersions(pad, cloudFile);
 
-    if (comparison === "none") return { state: "none", label: "Sem backup na nuvem" };
-    if (comparison === "synced") return { state: "synced", label: "Salvo na nuvem" };
-    if (comparison === "upload") return { state: "upload", label: "Local mais novo" };
-    if (comparison === "download") return { state: "download", label: "Nuvem mais nova" };
-    return { state: "neutral", label: "Backup na nuvem" };
+    if (comparison === "none") return { state: "none", label: t("cloud.statusNoBackup") };
+    if (comparison === "synced") return { state: "synced", label: t("cloud.statusSynced") };
+    if (comparison === "upload") return { state: "upload", label: t("cloud.statusUpload") };
+    if (comparison === "download") return { state: "download", label: t("cloud.statusDownload") };
+    return { state: "neutral", label: t("cloud.statusNeutral") };
   }
 
   function findFileById(fileId) {

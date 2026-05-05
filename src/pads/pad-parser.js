@@ -1,6 +1,7 @@
 import { AUDIO_EXTENSIONS } from "../config/constants.js";
 import { DEFAULT_PAD_CONFIG } from "../config/defaults.js";
 import { NOTE_ALIASES } from "../config/notes.js";
+import { t } from "../i18n/index.js";
 import { getExtension, normalizeFileToken, slugify } from "../utils/files.js";
 
 export function parseAudioFileName(fileName) {
@@ -20,23 +21,23 @@ export function parseAudioFileName(fileName) {
   return {
     noteId,
     variationIndex,
-    variationName: parts.slice(2).join(" ").trim() || `Variação ${variationIndex}`
+    variationName: parts.slice(2).join(" ").trim() || t("padMetadata.defaultVariation", { index: variationIndex })
   };
 }
 
 export function validateManifest(manifest) {
   if (!manifest || typeof manifest !== "object") {
-    throw new Error("pad.json inválido.");
+    throw new Error(t("errors.invalidPadJson"));
   }
 
   if (!manifest.name || typeof manifest.name !== "string") {
-    throw new Error("O pad.json precisa ter o campo name.");
+    throw new Error(t("errors.padJsonNameRequired"));
   }
 
   return {
     id: manifest.id ? slugify(String(manifest.id)) : slugify(manifest.name),
     name: String(manifest.name).trim(),
-    creator: manifest.creator ? String(manifest.creator).trim() : "Criador desconhecido",
+    creator: manifest.creator ? String(manifest.creator).trim() : t("padMetadata.unknownCreator"),
     version: manifest.version ? String(manifest.version).trim() : "1.0.0",
     updatedAt: manifest.updatedAt ? String(manifest.updatedAt).trim() : "",
     updateUrl: manifest.updateUrl ? String(manifest.updateUrl).trim() : ""
@@ -48,7 +49,7 @@ export async function buildPadFromEntries(entries, sourceName) {
   const manifestEntry = usableEntries.find(entry => entry.path.split("/").pop().toLowerCase() === "pad.json");
 
   if (!manifestEntry) {
-    throw new Error("ZIP/pasta incompatível: faltou pad.json.");
+    throw new Error(t("errors.missingPadJson"));
   }
 
   const manifestText = (await manifestEntry.text()).replace(/^\uFEFF/, "");
@@ -58,7 +59,7 @@ export async function buildPadFromEntries(entries, sourceName) {
     manifest = validateManifest(JSON.parse(manifestText));
   } catch (error) {
     if (error instanceof SyntaxError) {
-      throw new Error("pad.json inválido: confira a formatação do JSON.");
+      throw new Error(t("errors.invalidPadJsonFormat"));
     }
 
     throw error;
@@ -83,7 +84,7 @@ export async function buildPadFromEntries(entries, sourceName) {
 
     const key = `${parsed.noteId}:${parsed.variationIndex}`;
     if (seen.has(key)) {
-      throw new Error(`Arquivo duplicado para ${parsed.noteId} variação ${parsed.variationIndex}.`);
+      throw new Error(t("errors.duplicateAudioFile", { note: parsed.noteId, variation: parsed.variationIndex }));
     }
 
     seen.add(key);
@@ -97,7 +98,7 @@ export async function buildPadFromEntries(entries, sourceName) {
   }
 
   if (!files.length) {
-    throw new Error("Nenhum áudio válido encontrado. Confira nomes como A-1-Grave.mp3, Bb-1-Grave.mp3 ou La#-1-Grave.mp3.");
+    throw new Error(t("errors.noValidAudio"));
   }
 
   return {

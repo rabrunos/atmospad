@@ -10,6 +10,7 @@ export function cacheDom(target = {}) {
     fullscreenButton: document.getElementById("fullscreenButton"),
     settingsButton: document.getElementById("settingsButton"),
     settingsMenu: document.getElementById("settingsMenu"),
+    languageSelect: document.getElementById("languageSelect"),
     googleSignInButton: document.getElementById("googleSignInButton"),
     googleSignOutButton: document.getElementById("googleSignOutButton"),
     cloudAvatar: document.getElementById("cloudAvatar"),
@@ -48,7 +49,10 @@ export function cacheDom(target = {}) {
     zipInput: document.getElementById("zipInput"),
     folderInput: document.getElementById("folderInput"),
     menuBackdrop: document.getElementById("menuBackdrop"),
-    toast: document.getElementById("toast")
+    toast: document.getElementById("toast"),
+    localizedElements: [
+      ...document.querySelectorAll("[data-i18n], [data-i18n-aria-label], [data-i18n-placeholder], [data-i18n-title]")
+    ]
   });
 
   return target;
