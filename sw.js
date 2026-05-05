@@ -1,6 +1,6 @@
 "use strict";
 
-const CACHE_NAME = "atmospad-static-v0.7.4";
+const CACHE_NAME = "atmospad-static-v0.7.5";
 
 const STATIC_ASSETS = [
   "./",
@@ -17,10 +17,12 @@ const STATIC_ASSETS = [
   "./src/audio/audio-engine.js",
   "./src/browser/connectivity.js",
   "./src/browser/fullscreen.js",
+  "./src/browser/media-session.js",
   "./src/browser/wake-lock.js",
   "./src/config/constants.js",
   "./src/config/defaults.js",
   "./src/config/notes.js",
+  "./src/cloud/cloud-manager.js",
   "./src/cloud/cloud-sync.js",
   "./src/input/events.js",
   "./src/input/gestures.js",
@@ -33,6 +35,7 @@ const STATIC_ASSETS = [
   "./src/state/app-state.js",
   "./src/ui/app-info-ui.js",
   "./src/ui/dom.js",
+  "./src/ui/menu-controller.js",
   "./src/ui/progress-ui.js",
   "./src/ui/render-menus.js",
   "./src/ui/render-pads.js",
