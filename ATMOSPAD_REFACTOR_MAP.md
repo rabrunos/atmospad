@@ -8,9 +8,9 @@ Progress is tracked in `ATMOSPAD_REFACTOR_TASKS.md`. Before continuing the refac
 
 ---
 
-## Current refactor stage
+## Current Refactor Stage
 
-AtmosPad has been moved from a flat vanilla HTML structure toward an ES Modules structure.
+AtmosPad has completed the planned move from a flat vanilla HTML structure to an ES Modules structure.
 
 The app now loads:
 
@@ -24,9 +24,7 @@ The app now loads:
 - `assets/data/app-info.json`
 - `assets/data/cloud-config.json`
 
-Some later-stage files under `src/` and `styles/` are still placeholders.
-
-Implemented modules so far:
+Implemented modules:
 
 - `src/config/constants.js`
 - `src/config/defaults.js`
@@ -57,14 +55,12 @@ Implemented modules so far:
 - `src/input/events.js`
 - `src/audio/audio-engine.js`
 
-Do not assume placeholder files contain implemented logic.
-
-Current main logic still lives mostly in:
+Current orchestration entrypoints:
 
 - `src/main.js`
-- `styles/main.css`
+- `styles/main.css` as ordered `@import`s
 
-Move code gradually.
+Feature logic lives in the module directories listed above.
 
 ---
 
@@ -74,7 +70,7 @@ Move code gradually.
 2. Move one responsibility at a time.
 3. Do not rewrite behavior while moving code unless explicitly asked.
 4. Do not delete old working logic unless the new module is already imported and tested.
-5. If a target file is a placeholder, find the real logic in `src/main.js` or `styles/main.css`.
+5. Keep `src/main.js` as the app composition layer unless a future task explicitly asks for more extraction.
 6. Update `sw.js` whenever static paths change.
 7. Bump `CACHE_NAME` whenever cached assets change.
 8. Test online first, then offline.
@@ -332,7 +328,7 @@ Pure helpers.
 
 ## Styles map
 
-Current full CSS is still mostly in:
+Current CSS entrypoint:
 
 - `styles/main.css` as ordered `@import`s
 
@@ -355,7 +351,7 @@ If `main.css` starts using `@import`, add imported CSS files to `sw.js`.
 Recommended order:
 
 1. Confirm current app runs on GitHub Pages.
-2. Keep `src/main.js` working as the source of truth.
+2. Keep `src/main.js` working as the app orchestrator.
 3. Extract constants/defaults/notes first.
 4. Extract pure utils.
 5. Extract DOM cache and UI render functions.
@@ -373,10 +369,8 @@ Recommended order:
 When asked to modify AtmosPad:
 
 1. Read this file first.
-2. Check whether target files are placeholders.
-3. If placeholder, locate real logic in `src/main.js` or `styles/main.css`.
-4. Move only the needed code.
-5. Preserve behavior.
-6. Update imports/exports.
-7. Update `sw.js` if static paths changed.
-8. Report changed files and paths.
+2. Locate the responsible module from the maps above.
+3. Preserve behavior unless the requested change needs a behavior update.
+4. Update imports/exports.
+5. Update `sw.js` if static paths changed.
+6. Report changed files and paths.

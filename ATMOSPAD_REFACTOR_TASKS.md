@@ -44,8 +44,8 @@ Do not commit unless the user explicitly asks.
 - [x] Extract shared runtime state into `src/state/app-state.js` if it reduces coupling.
 - [x] Split `styles/main.css` into the planned CSS files.
 - [x] Remove obsolete legacy root asset references after confirming nothing still uses them.
-- [ ] Run final manual test pass from `AGENTS.md`.
-- [ ] Clean up the refactor map/tasks after all modules are stable.
+- [x] Run final manual test pass from `AGENTS.md`.
+- [x] Clean up the refactor map/tasks after all modules are stable.
 
 ---
 
@@ -65,12 +65,15 @@ Do not commit unless the user explicitly asks.
 - 2026-05-05: Extracted event binding into `src/input/events.js` and the audio playback engine into `src/audio/audio-engine.js`. Updated `src/main.js` to compose both modules, added them to `sw.js`, and bumped the cache/app fallback version to `0.7.3`.
 - 2026-05-05: Split `styles/main.css` into `styles/base.css`, `styles/layout.css`, `styles/header.css`, `styles/menus.css`, `styles/controls.css`, `styles/pads.css`, and `styles/utilities.css` using ordered `@import`s. Added all CSS files to `sw.js` and bumped the cache/app fallback version to `0.7.4`.
 - 2026-05-05: Removed unused legacy root assets `assets/icon.svg`, `assets/app-info.json`, and `assets/cloud-config.json` after confirming active references use `assets/icons/` and `assets/data/`.
+- 2026-05-05: Ran the final manual validation pass with a temporary local WAV/ZIP pad outside the repo. Covered local server load, ZIP import, folder import, note playback, pause/resume, stop, variation swipe, volume, progress/seek, loop fade, and mobile portrait/landscape layout.
+- 2026-05-05: Cleaned this task list and `ATMOSPAD_REFACTOR_MAP.md` so they describe the completed module split instead of the old placeholder-stage refactor.
 
 ---
 
-## Current Caveats
+## Final State
 
-- `src/main.js` is still the source of truth for most runtime behavior.
-- Some later-stage files under `src/` are still placeholders.
+- The planned refactor tasks are complete.
+- `src/main.js` now acts as the app orchestrator while feature responsibilities live in ES modules under `src/`.
+- `styles/main.css` is the ordered CSS entrypoint and imports the split style files.
 - Legacy root `cloud-sync.js` has been removed; do not restore it unless explicitly asked.
 - Offline behavior depends on `sw.js` listing every imported module.
