@@ -1,12 +1,20 @@
 "use strict";
 
-const CACHE_NAME = "atmospad-static-v0.7.1";
+const CACHE_NAME = "atmospad-static-v0.7.4";
 
 const STATIC_ASSETS = [
   "./",
   "./index.html",
   "./styles/main.css",
+  "./styles/base.css",
+  "./styles/layout.css",
+  "./styles/header.css",
+  "./styles/menus.css",
+  "./styles/controls.css",
+  "./styles/pads.css",
+  "./styles/utilities.css",
   "./src/main.js",
+  "./src/audio/audio-engine.js",
   "./src/browser/connectivity.js",
   "./src/browser/fullscreen.js",
   "./src/browser/wake-lock.js",
@@ -14,16 +22,21 @@ const STATIC_ASSETS = [
   "./src/config/defaults.js",
   "./src/config/notes.js",
   "./src/cloud/cloud-sync.js",
+  "./src/input/events.js",
+  "./src/input/gestures.js",
   "./src/pads/pad-backup.js",
   "./src/pads/pad-config.js",
   "./src/pads/pad-loader.js",
   "./src/pads/pad-parser.js",
   "./src/storage/indexed-db.js",
   "./src/storage/pad-storage.js",
+  "./src/state/app-state.js",
   "./src/ui/app-info-ui.js",
   "./src/ui/dom.js",
   "./src/ui/progress-ui.js",
+  "./src/ui/render-menus.js",
   "./src/ui/render-pads.js",
+  "./src/ui/render-settings.js",
   "./src/ui/toast.js",
   "./src/utils/files.js",
   "./src/utils/format.js",

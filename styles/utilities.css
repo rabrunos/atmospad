@@ -1,1 +1,177 @@
-/* Placeholder: utilities.css */
+    @media (orientation: landscape) and (max-height: 560px) {
+      :root {
+        --app-padding: clamp(5px, 1.8dvh, 8px);
+        --header-height: clamp(32px, 12dvh, 42px);
+        --pad-gap: clamp(5px, 1.6dvh, 8px);
+        --volume-icon-size: clamp(26px, 9dvh, 34px);
+      }
+
+      .app {
+        grid-template-rows: auto auto minmax(0, 1fr);
+        gap: clamp(4px, 1.5dvh, 6px);
+      }
+
+      .header {
+        height: var(--header-height);
+        gap: 5px;
+        overflow: visible;
+      }
+
+      .brand {
+        gap: 6px;
+        font-size: clamp(.74rem, 4.5dvh, 1rem);
+      }
+
+      .brand-mark {
+        width: clamp(24px, 9dvh, 32px);
+        height: clamp(24px, 9dvh, 32px);
+        border-radius: 10px;
+      }
+
+      .theme-button,
+      .icon-button {
+        height: clamp(30px, 10dvh, 36px);
+      }
+
+      .theme-button {
+        min-width: clamp(70px, 18vw, 112px);
+        padding: 0 9px;
+        font-size: clamp(.66rem, 3.4dvh, .78rem);
+      }
+
+      .icon-button {
+        width: clamp(30px, 10dvh, 36px);
+      }
+
+      .top-controls {
+        gap: 4px;
+      }
+
+      .volume-control,
+      .control-strip {
+        height: clamp(30px, 10dvh, 38px);
+      }
+
+      .control-label,
+      .control-value {
+        font-size: .72rem;
+      }
+
+      .menu {
+        top: calc(var(--app-padding) + var(--header-height) + 6px);
+        max-height: calc(100dvh - var(--app-padding) - var(--header-height) - 12px);
+        border-radius: 16px;
+      }
+
+      .theme-menu {
+        gap: 7px;
+        padding: 9px;
+      }
+
+      .settings-menu {
+        padding: 10px;
+      }
+
+      .theme-item {
+        min-height: 38px;
+        font-size: .78rem;
+      }
+
+      .pad-select {
+        min-height: 38px;
+        padding-top: 6px;
+        padding-bottom: 6px;
+      }
+
+      .pad-icon-button {
+        width: 27px;
+        height: 27px;
+        border-radius: 9px;
+      }
+
+      .menu-button {
+        min-height: 32px;
+        border-radius: 12px;
+        font-size: .78rem;
+      }
+
+      .setting + .setting {
+        margin-top: 10px;
+        padding-top: 10px;
+      }
+
+      .pad-grid {
+        gap: var(--pad-gap);
+      }
+
+      .note {
+        border-radius: clamp(12px, 4dvh, 18px);
+        padding: clamp(6px, 2dvh, 10px);
+      }
+
+      .note-label {
+        font-size: clamp(1.05rem, 8dvh, 3rem);
+      }
+
+      .note.selected .note-label {
+        font-size: clamp(1.7rem, 14dvh, 4.5rem);
+      }
+
+      .variation-controls {
+        height: 26%;
+        min-height: 26px;
+        max-height: 36px;
+      }
+
+      .variation-name {
+        font-size: clamp(.58rem, 2.6dvh, .76rem);
+      }
+    }
+
+    @media (max-width: 390px) {
+      .header {
+        height: 42px;
+      }
+
+      .brand {
+        font-size: .95rem;
+      }
+
+      .brand-mark {
+        width: 30px;
+        height: 30px;
+        border-radius: 11px;
+      }
+
+      .theme-button {
+        min-width: 78px;
+        padding: 0 9px;
+      }
+
+      .icon-button {
+        width: 36px;
+      }
+
+      .note-label {
+        font-size: clamp(1.25rem, 8.8vw, 3rem);
+      }
+
+      .note.selected .note-label {
+        font-size: clamp(2.2rem, 15vw, 5.5rem);
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      body::after,
+      body.animate-active-pad .note.selected,
+      body.animate-active-pad .note.variation-bounce-a,
+      body.animate-active-pad .note.variation-bounce-b,
+      body.animate-active-pad .note.selected::before,
+      body.animate-active-pad .note.playing::after {
+        animation: none !important;
+      }
+
+      .note {
+        transition-duration: .01ms !important;
+      }
+    }

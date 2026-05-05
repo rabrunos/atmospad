@@ -50,6 +50,12 @@ Implemented modules so far:
 - `src/pads/pad-backup.js`
 - `src/cloud/cloud-sync.js`
 - `src/ui/render-pads.js`
+- `src/ui/render-menus.js`
+- `src/ui/render-settings.js`
+- `src/input/gestures.js`
+- `src/state/app-state.js`
+- `src/input/events.js`
+- `src/audio/audio-engine.js`
 
 Do not assume placeholder files contain implemented logic.
 
@@ -328,9 +334,9 @@ Pure helpers.
 
 Current full CSS is still mostly in:
 
-- `styles/main.css`
+- `styles/main.css` as ordered `@import`s
 
-Future CSS split:
+Current CSS split:
 
 - `base.css`: reset, root variables, body.
 - `layout.css`: app layout and main containers.

@@ -1,1 +1,11 @@
-/* Placeholder: layout.css */
+    .app {
+      position: relative;
+      z-index: 1;
+      width: 100vw;
+      height: 100dvh;
+      padding: var(--app-padding);
+      display: grid;
+      grid-template-rows: auto auto minmax(0, 1fr);
+      gap: clamp(8px, 1.6vw, 14px);
+      overflow: hidden;
+    }

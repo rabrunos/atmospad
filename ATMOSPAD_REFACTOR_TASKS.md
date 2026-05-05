@@ -37,13 +37,13 @@ Do not commit unless the user explicitly asks.
 - [x] Extract cloud backup package create/restore into `src/pads/pad-backup.js`.
 - [x] Restore/rewrite real Google Drive sync in `src/cloud/cloud-sync.js` as an ES Module.
 - [x] Extract note grid rendering into `src/ui/render-pads.js`.
-- [ ] Extract theme/cloud/settings menu rendering into `src/ui/render-menus.js` and `src/ui/render-settings.js`.
-- [ ] Extract gesture detection into `src/input/gestures.js`.
-- [ ] Extract event binding/actions into `src/input/events.js`.
-- [ ] Extract audio playback engine into `src/audio/audio-engine.js`.
-- [ ] Extract shared runtime state into `src/state/app-state.js` if it reduces coupling.
-- [ ] Split `styles/main.css` into the planned CSS files.
-- [ ] Remove obsolete legacy root asset references after confirming nothing still uses them.
+- [x] Extract theme/cloud/settings menu rendering into `src/ui/render-menus.js` and `src/ui/render-settings.js`.
+- [x] Extract gesture detection into `src/input/gestures.js`.
+- [x] Extract event binding/actions into `src/input/events.js`.
+- [x] Extract audio playback engine into `src/audio/audio-engine.js`.
+- [x] Extract shared runtime state into `src/state/app-state.js` if it reduces coupling.
+- [x] Split `styles/main.css` into the planned CSS files.
+- [x] Remove obsolete legacy root asset references after confirming nothing still uses them.
 - [ ] Run final manual test pass from `AGENTS.md`.
 - [ ] Clean up the refactor map/tasks after all modules are stable.
 
@@ -61,6 +61,10 @@ Do not commit unless the user explicitly asks.
 - 2026-05-05: Extracted cloud backup ZIP package creation and restore parsing into `src/pads/pad-backup.js`. Updated `src/main.js` cloud backup wrappers, added the module to `sw.js`, and bumped the cache/app fallback version to `0.6.9`.
 - 2026-05-05: Restored the Google Drive sync implementation in `src/cloud/cloud-sync.js` as an ES Module without reintroducing `window.AtmosPadCloudSync`. Updated config path messaging and bumped the cache/app fallback version to `0.7.0`.
 - 2026-05-05: Extracted note grid creation and render updates into `src/ui/render-pads.js`. Kept gesture/event handling in `src/main.js`, added the module to `sw.js`, and bumped the cache/app fallback version to `0.7.1`.
+- 2026-05-05: Extracted theme/cloud menu rendering to `src/ui/render-menus.js`, settings/cloud profile UI helpers to `src/ui/render-settings.js`, gesture detection to `src/input/gestures.js`, and shared initial runtime state to `src/state/app-state.js`. Added the modules to `sw.js` and bumped the cache/app fallback version to `0.7.2`.
+- 2026-05-05: Extracted event binding into `src/input/events.js` and the audio playback engine into `src/audio/audio-engine.js`. Updated `src/main.js` to compose both modules, added them to `sw.js`, and bumped the cache/app fallback version to `0.7.3`.
+- 2026-05-05: Split `styles/main.css` into `styles/base.css`, `styles/layout.css`, `styles/header.css`, `styles/menus.css`, `styles/controls.css`, `styles/pads.css`, and `styles/utilities.css` using ordered `@import`s. Added all CSS files to `sw.js` and bumped the cache/app fallback version to `0.7.4`.
+- 2026-05-05: Removed unused legacy root assets `assets/icon.svg`, `assets/app-info.json`, and `assets/cloud-config.json` after confirming active references use `assets/icons/` and `assets/data/`.
 
 ---
 

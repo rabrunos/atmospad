@@ -1,16 +1,12 @@
     import { AtmosPadCloudSync } from "./cloud/cloud-sync.js";
+    import { createAudioEngine } from "./audio/audio-engine.js";
     import { initConnectivity } from "./browser/connectivity.js";
     import { toggleFullscreen } from "./browser/fullscreen.js";
     import { createWakeLockController } from "./browser/wake-lock.js";
     import {
       BOUNCE_VARIATION,
       CLOUD_CONFIG_URL,
-      LONG_PRESS_MS,
       MEDIA_SESSION_ICON_URL,
-      SWIPE_COOLDOWN_MS,
-      SWIPE_MIN_HORIZONTAL,
-      SWIPE_TOTAL_DISTANCE,
-      TAP_DISTANCE
     } from "./config/constants.js";
     import {
       DEFAULT_APP_INFO,
@@ -18,6 +14,7 @@
       DEFAULT_PAD_CONFIG
     } from "./config/defaults.js";
     import { notes } from "./config/notes.js";
+    import { state } from "./state/app-state.js";
     import { openDatabase } from "./storage/indexed-db.js";
     import {
       deletePadFromDb as deletePadRecord,
@@ -39,36 +36,25 @@
       buildPadFromCloudBlob as buildPadFromCloudBackup,
       createPadBackupBlob as createPadBackupPackage
     } from "./pads/pad-backup.js";
+    import { bindAppEvents } from "./input/events.js";
+    import { createGestureController } from "./input/gestures.js";
     import { createPadLoader } from "./pads/pad-loader.js";
     import { formatBytes } from "./utils/format.js";
-    import { escapeHtml } from "./utils/html.js";
-    import { clamp } from "./utils/math.js";
     import { loadAppInfo, renderAppInfo } from "./ui/app-info-ui.js";
     import { cacheDom } from "./ui/dom.js";
     import { createProgressUiController } from "./ui/progress-ui.js";
+    import { renderThemeMenu as renderThemeMenuUi } from "./ui/render-menus.js";
     import { createPadsRenderer } from "./ui/render-pads.js";
+    import {
+      renderCloudProfile as renderCloudProfileUi,
+      renderGlobalSettingsUi,
+      renderPadSettingsUi,
+      updateAnimateActivePad as updateAnimateActivePadUi,
+      updateSwitch as updateSwitchUi,
+      updateVolumeUi,
+      updateWakeButton as updateWakeButtonUi
+    } from "./ui/render-settings.js";
     import { setStatusMessage } from "./ui/toast.js";
-
-    const state = {
-      notation: DEFAULT_GLOBAL_CONFIG.notation,
-      activePadId: null,
-      stopOnThemeChange: DEFAULT_PAD_CONFIG.stopOnThemeChange,
-      resetVariationOnLeave: DEFAULT_PAD_CONFIG.resetVariationOnLeave,
-      loopFadeSeconds: DEFAULT_PAD_CONFIG.loopFadeSeconds,
-      noteSwitchFadeSeconds: DEFAULT_PAD_CONFIG.noteSwitchFadeSeconds,
-      volume: DEFAULT_GLOBAL_CONFIG.volume,
-      showVolumeControl: DEFAULT_GLOBAL_CONFIG.showVolumeControl,
-      showProgressControl: DEFAULT_GLOBAL_CONFIG.showProgressControl,
-      keepScreenAwake: DEFAULT_GLOBAL_CONFIG.keepScreenAwake,
-      animateActivePad: DEFAULT_GLOBAL_CONFIG.animateActivePad,
-      swipeVariation: DEFAULT_GLOBAL_CONFIG.swipeVariation,
-      selectedNoteId: null,
-      playingNoteId: null,
-      variationByNote: Object.fromEntries(notes.map(note => [note.id, 0])),
-      pads: [],
-      gestures: new Map(),
-      lastSwipeAt: 0
-    };
 
     const dom = {};
     const wakeLockController = createWakeLockController(() => state.keepScreenAwake);
@@ -97,409 +83,14 @@
     let cloudImportOpen = false;
     let pendingDeletePadId = null;
 
-    const audioEngine = {
-      current: null,
-      noteSwitchFade: null,
-
-      async play(noteId, variationIndex) {
-        const audioFile = getAudioFile(noteId, variationIndex);
-        if (!audioFile?.blob) return false;
-
-        const noteSwitchFadeSeconds = this.normalizeFade(state.noteSwitchFadeSeconds);
-        const shouldFade = noteSwitchFadeSeconds > 0
-          && this.current
-          && !this.current.paused
-          && !this.current.stopping
-          && this.current.noteId !== noteId;
-
-        let fadeOutAudio = null;
-        let fadeOutUrl = null;
-
-        if (shouldFade) {
-          this.clearNoteSwitchFade();
-          const old = this.current;
-          this.clearLoopTimer();
-          this.clearFadeTimer();
-
-          if (old.nextAudio) {
-            old.nextAudio.pause();
-            old.nextAudio.src = "";
-            old.nextAudio = null;
-          }
-
-          old.isCrossfading = false;
-          fadeOutAudio = old.activeAudio;
-          fadeOutUrl = old.url;
-          old.stopping = true;
-          this.current = null;
-          stopProgressTimer();
-        } else {
-          this.stopAll();
-        }
-
-        const url = URL.createObjectURL(audioFile.blob);
-        const fadeSeconds = this.normalizeFade(state.loopFadeSeconds);
-        const token = Symbol("audio-loop");
-        const primary = this.createAudio(url, shouldFade ? 0 : state.volume);
-
-        this.current = {
-          token,
-          noteId,
-          variationIndex,
-          url,
-          activeAudio: primary,
-          nextAudio: null,
-          loopTimer: 0,
-          fadeTimer: 0,
-          fadeSeconds,
-          isCrossfading: false,
-          paused: false,
-          stopping: false
-        };
-
-        try {
-          primary.loop = fadeSeconds <= 0;
-          await primary.play();
-
-          if (fadeSeconds > 0) {
-            this.scheduleLoop();
-          }
-
-          if (shouldFade) {
-            this.startNoteSwitchFade(fadeOutAudio, fadeOutUrl, noteSwitchFadeSeconds, token);
-          }
-
-          startProgressTimer();
-          return true;
-        } catch {
-          URL.revokeObjectURL(url);
-          if (fadeOutAudio) {
-            fadeOutAudio.pause();
-            fadeOutAudio.src = "";
-            URL.revokeObjectURL(fadeOutUrl);
-          }
-          this.current = null;
-          setStatus("O navegador bloqueou o áudio. Toque novamente no pad.");
-          return false;
-        }
-      },
-
-      createAudio(url, volume) {
-        const audio = new Audio(url);
-        audio.preload = "auto";
-        audio.loop = false;
-        audio.volume = clamp(Number(volume) || 0, 0, 1);
-        return audio;
-      },
-
-      normalizeFade(value) {
-        return clamp(Number(value) || 0, 0, 30);
-      },
-
-      setVolume(volume) {
-        state.volume = clamp(Number(volume) || 0, 0, 1);
-
-        const current = this.current;
-        if (!current || current.isCrossfading || this.noteSwitchFade) return;
-
-        current.activeAudio.volume = state.volume;
-      },
-
-      setLoopFade(seconds) {
-        state.loopFadeSeconds = this.normalizeFade(seconds);
-
-        const current = this.current;
-        if (!current) return;
-
-        current.fadeSeconds = state.loopFadeSeconds;
-        this.clearLoopTimer();
-        this.clearFadeTimer();
-
-        if (current.nextAudio) {
-          current.nextAudio.pause();
-          current.nextAudio.src = "";
-          current.nextAudio = null;
-        }
-
-        current.isCrossfading = false;
-        current.activeAudio.loop = current.fadeSeconds <= 0;
-        if (!this.noteSwitchFade) {
-          current.activeAudio.volume = state.volume;
-        }
-
-        if (!current.paused && current.fadeSeconds > 0) {
-          this.scheduleLoop();
-        }
-      },
-
-      scheduleLoop() {
-        const current = this.current;
-        if (!current || current.stopping || current.paused || current.isCrossfading || current.fadeSeconds <= 0) return;
-
-        this.clearLoopTimer();
-
-        const audio = current.activeAudio;
-
-        const schedule = () => {
-          if (!this.current || this.current.token !== current.token) return;
-
-          const duration = audio.duration;
-
-          if (!Number.isFinite(duration) || duration <= 0) {
-            current.loopTimer = window.setTimeout(() => this.scheduleLoop(), 500);
-            return;
-          }
-
-          const fadeSeconds = Math.min(current.fadeSeconds, Math.max(0.25, duration / 2));
-          const secondsUntilFade = duration - audio.currentTime - fadeSeconds;
-          const delayMs = Math.max(0, (secondsUntilFade * 1000) - 80);
-
-          current.loopTimer = window.setTimeout(() => this.startCrossfade(current.token, fadeSeconds), delayMs);
-        };
-
-        if (Number.isFinite(audio.duration) && audio.duration > 0) {
-          schedule();
-        } else {
-          audio.addEventListener("loadedmetadata", schedule, { once: true });
-          current.loopTimer = window.setTimeout(schedule, 700);
-        }
-      },
-
-      async startCrossfade(token, fadeSeconds) {
-        const current = this.current;
-        if (!current || current.token !== token || current.stopping || current.paused || current.isCrossfading) return;
-
-        current.isCrossfading = true;
-        this.clearLoopTimer();
-
-        const fromAudio = current.activeAudio;
-        const toAudio = this.createAudio(current.url, 0);
-        toAudio.currentTime = 0;
-        current.nextAudio = toAudio;
-
-        try {
-          await toAudio.play();
-        } catch {
-          current.isCrossfading = false;
-          current.nextAudio = null;
-          fromAudio.loop = true;
-          fromAudio.volume = state.volume;
-          return;
-        }
-
-        const start = performance.now();
-        const durationMs = fadeSeconds * 1000;
-        const tickMs = 50;
-
-        current.fadeTimer = window.setInterval(() => {
-          const active = this.current;
-          if (!active || active.token !== token || active.stopping || active.paused) return;
-
-          const progress = clamp((performance.now() - start) / durationMs, 0, 1);
-          const master = state.volume;
-
-          fromAudio.volume = (1 - progress) * master;
-          toAudio.volume = progress * master;
-
-          if (progress < 1) return;
-
-          this.clearFadeTimer();
-          fromAudio.pause();
-          fromAudio.src = "";
-
-          active.activeAudio = toAudio;
-          active.nextAudio = null;
-          active.isCrossfading = false;
-          active.activeAudio.volume = master;
-          active.activeAudio.loop = active.fadeSeconds <= 0;
-
-          if (active.fadeSeconds > 0) {
-            this.scheduleLoop();
-          }
-        }, tickMs);
-      },
-
-      pause() {
-        const current = this.current;
-        if (!current || current.paused) return;
-
-        current.paused = true;
-        this.clearLoopTimer();
-        this.clearFadeTimer();
-        stopProgressTimer();
-
-        const nsf = this.noteSwitchFade;
-        if (nsf) {
-          this.clearNoteSwitchFade();
-          nsf.fromAudio.pause();
-          nsf.fromAudio.src = "";
-          URL.revokeObjectURL(nsf.fromUrl);
-        }
-
-        if (current.nextAudio) {
-          current.nextAudio.pause();
-          current.nextAudio.src = "";
-          current.nextAudio = null;
-        }
-
-        current.isCrossfading = false;
-        current.activeAudio.volume = state.volume;
-        current.activeAudio.pause();
-        updateProgressUI();
-      },
-
-      async resume() {
-        const current = this.current;
-        if (!current || !current.paused) return false;
-
-        current.paused = false;
-        current.activeAudio.loop = current.fadeSeconds <= 0;
-        current.activeAudio.volume = state.volume;
-
-        try {
-          await current.activeAudio.play();
-
-          if (current.fadeSeconds > 0) {
-            this.scheduleLoop();
-          }
-
-          startProgressTimer();
-          return true;
-        } catch {
-          setStatus("O navegador bloqueou o áudio. Toque novamente no pad.");
-          return false;
-        }
-      },
-
-      seekByRatio(ratio) {
-        const current = this.current;
-        if (!current?.activeAudio) return;
-
-        const audio = current.activeAudio;
-        if (!Number.isFinite(audio.duration) || audio.duration <= 0) return;
-
-        this.clearLoopTimer();
-        this.clearFadeTimer();
-
-        const nsf = this.noteSwitchFade;
-        if (nsf) {
-          this.clearNoteSwitchFade();
-          nsf.fromAudio.pause();
-          nsf.fromAudio.src = "";
-          URL.revokeObjectURL(nsf.fromUrl);
-          audio.volume = state.volume;
-        }
-
-        if (current.nextAudio) {
-          current.nextAudio.pause();
-          current.nextAudio.src = "";
-          current.nextAudio = null;
-        }
-
-        current.isCrossfading = false;
-        audio.loop = current.fadeSeconds <= 0;
-        audio.volume = state.volume;
-        audio.currentTime = clamp(audio.duration * ratio, 0, Math.max(0, audio.duration - 0.05));
-
-        if (!current.paused && current.fadeSeconds > 0) {
-          this.scheduleLoop();
-        }
-
-        updateProgressUI();
-      },
-
-      stop(noteId = null) {
-        if (!this.current) return;
-        if (noteId && this.current.noteId !== noteId) return;
-        this.stopAll();
-      },
-
-      stopAll() {
-        const nsf = this.noteSwitchFade;
-        if (nsf) {
-          this.clearNoteSwitchFade();
-          nsf.fromAudio.pause();
-          nsf.fromAudio.src = "";
-          URL.revokeObjectURL(nsf.fromUrl);
-        }
-
-        const current = this.current;
-        if (!current) return;
-
-        current.stopping = true;
-        this.clearLoopTimer();
-        this.clearFadeTimer();
-
-        for (const audio of [current.activeAudio, current.nextAudio]) {
-          if (!audio) continue;
-          audio.pause();
-          audio.src = "";
-        }
-
-        URL.revokeObjectURL(current.url);
-        this.current = null;
-        stopProgressTimer();
-        updateProgressUI();
-      },
-
-      clearLoopTimer() {
-        const current = this.current;
-        if (!current?.loopTimer) return;
-        window.clearTimeout(current.loopTimer);
-        current.loopTimer = 0;
-      },
-
-      clearFadeTimer() {
-        const current = this.current;
-        if (!current?.fadeTimer) return;
-        window.clearInterval(current.fadeTimer);
-        current.fadeTimer = 0;
-      },
-
-      startNoteSwitchFade(fromAudio, fromUrl, fadeSeconds, newToken) {
-        const start = performance.now();
-        const durationMs = fadeSeconds * 1000;
-
-        this.noteSwitchFade = {
-          fromAudio,
-          fromUrl,
-          timer: window.setInterval(() => {
-            const current = this.current;
-            if (!current || current.token !== newToken || current.stopping || current.paused) {
-              this.clearNoteSwitchFade();
-              fromAudio.pause();
-              fromAudio.src = "";
-              URL.revokeObjectURL(fromUrl);
-              return;
-            }
-
-            const progress = clamp((performance.now() - start) / durationMs, 0, 1);
-            const master = state.volume;
-            fromAudio.volume = (1 - progress) * master;
-            current.activeAudio.volume = progress * master;
-
-            if (progress < 1) return;
-
-            this.clearNoteSwitchFade();
-            fromAudio.pause();
-            fromAudio.src = "";
-            URL.revokeObjectURL(fromUrl);
-            current.activeAudio.volume = master;
-          }, 50)
-        };
-      },
-
-      clearNoteSwitchFade() {
-        const nsf = this.noteSwitchFade;
-        if (!nsf) return;
-        window.clearInterval(nsf.timer);
-        this.noteSwitchFade = null;
-      },
-
-      setNoteSwitchFade(seconds) {
-        state.noteSwitchFadeSeconds = this.normalizeFade(seconds);
-      }
-    };
+    const audioEngine = createAudioEngine({
+      getAudioFile,
+      setStatus,
+      startProgressTimer,
+      state,
+      stopProgressTimer,
+      updateProgressUI
+    });
 
     const progressUi = createProgressUiController({
       dom,
@@ -520,48 +111,19 @@
       variationBounceType: BOUNCE_VARIATION
     });
 
+    const gestureController = createGestureController({
+      getState: () => state,
+      onLongPress: noteId => togglePauseActiveNote(noteId),
+      onSwipe: direction => changeActiveVariation(direction),
+      onTap: noteId => toggleNote(noteId)
+    });
+
     function setStatus(message) {
       setStatusMessage(dom, message);
     }
 
     function renderCloudProfile() {
-      const profile = cloudState.profile;
-      const configured = cloudState.configured;
-      const signedIn = cloudState.signedIn;
-
-      dom.googleSignInButton.disabled = !configured;
-      dom.googleSignInButton.classList.toggle("hidden", signedIn);
-      dom.googleSignOutButton.classList.toggle("hidden", !signedIn);
-
-      dom.cloudAvatar.replaceChildren();
-      dom.cloudAvatar.classList.toggle("has-image", Boolean(profile?.picture));
-
-      if (profile?.picture) {
-        const image = document.createElement("img");
-        image.src = profile.picture;
-        image.alt = "";
-        dom.cloudAvatar.appendChild(image);
-      } else {
-        dom.cloudAvatar.textContent = "G";
-      }
-
-      if (!configured) {
-        dom.cloudAccountName.textContent = "Google Drive nao configurado";
-        dom.cloudAccountStatus.textContent = "Informe o OAuth Client ID em assets/data/cloud-config.json.";
-        dom.cloudStatusLine.textContent = "A nuvem fica desativada ate configurar o Client ID.";
-        return;
-      }
-
-      if (signedIn) {
-        dom.cloudAccountName.textContent = profile?.name || "Google conectado";
-        dom.cloudAccountStatus.textContent = "Pasta privada do app no Drive.";
-        dom.cloudStatusLine.textContent = "Backups manuais por pad. Mantenha o app aberto durante upload/download.";
-        return;
-      }
-
-      dom.cloudAccountName.textContent = "Google Drive opcional";
-      dom.cloudAccountStatus.textContent = "Funciona sem login.";
-      dom.cloudStatusLine.textContent = "Use para salvar/restaurar pads na pasta privada do app.";
+      renderCloudProfileUi(dom, cloudState);
     }
 
     async function initCloudSync() {
@@ -773,19 +335,6 @@
       return { state: "neutral", label: "Backup na nuvem" };
     }
 
-    function iconSvg(name) {
-      const icons = {
-        cloud: `<svg viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.5 18H8a5 5 0 1 1 1.1-9.88A6 6 0 0 1 20 11.5 3.5 3.5 0 0 1 17.5 18Z"></path></svg>`,
-        upload: `<svg viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4"></path><path d="m7 9 5-5 5 5"></path><path d="M20 16.5V19a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-2.5"></path></svg>`,
-        download: `<svg viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12"></path><path d="m7 11 5 5 5-5"></path><path d="M20 16.5V19a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-2.5"></path></svg>`,
-        trash: `<svg viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16"></path><path d="M10 11v6"></path><path d="M14 11v6"></path><path d="M6 7l1 14h10l1-14"></path><path d="M9 7V4h6v3"></path></svg>`,
-        close: `<svg viewBox="0 0 24 24" fill="none" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12"></path><path d="M18 6 6 18"></path></svg>`,
-        refresh: `<svg viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 0 1-13.66 5.66"></path><path d="M4 12A8 8 0 0 1 17.66 6.34"></path><path d="M17 2v5h5"></path><path d="M7 22v-5H2"></path></svg>`
-      };
-
-      return icons[name] || icons.cloud;
-    }
-
     function getAllPads() {
       return getAllStoredPads(db);
     }
@@ -839,29 +388,19 @@
       state.animateActivePad = merged.animateActivePad;
       state.swipeVariation = merged.swipeVariation;
 
-      dom.sharpOption.classList.toggle("active", state.notation === "sharp");
-      dom.flatOption.classList.toggle("active", state.notation === "flat");
-      updateSwitch(dom.showVolumeControl, state.showVolumeControl);
-      updateSwitch(dom.showProgressControl, state.showProgressControl);
-      updateSwitch(dom.keepScreenAwake, state.keepScreenAwake);
-      updateSwitch(dom.animateActivePad, state.animateActivePad);
-      updateSwitch(dom.swipeVariation, state.swipeVariation);
-      updateVolumeUI();
+      renderGlobalSettingsUi(dom, state);
       updateProgressVisibility();
-      updateAnimateActivePad();
       audioEngine.setVolume(state.volume);
       updateWakeLock();
-      updateWakeButton();
       requestRender();
     }
 
     function updateAnimateActivePad() {
-      dom.body.classList.toggle("animate-active-pad", state.animateActivePad);
+      updateAnimateActivePadUi(dom, state);
     }
 
     function updateWakeButton() {
-      dom.wakeButton.classList.toggle("active", state.keepScreenAwake);
-      dom.wakeButton.setAttribute("aria-label", state.keepScreenAwake ? "Desativar manter tela acesa" : "Ativar manter tela acesa");
+      updateWakeButtonUi(dom, state);
     }
 
     function applyPadConfig(config = DEFAULT_PAD_CONFIG) {
@@ -871,25 +410,16 @@
       state.loopFadeSeconds = merged.loopFadeSeconds;
       state.noteSwitchFadeSeconds = merged.noteSwitchFadeSeconds;
 
-      updateSwitch(dom.stopOnThemeChange, state.stopOnThemeChange);
-      updateSwitch(dom.resetVariationOnLeave, state.resetVariationOnLeave);
-      dom.loopFadeSeconds.value = String(state.loopFadeSeconds);
-      dom.loopFadeValue.textContent = `${state.loopFadeSeconds.toFixed(state.loopFadeSeconds % 1 ? 1 : 0)}s`;
-      dom.noteSwitchFadeSeconds.value = String(state.noteSwitchFadeSeconds);
-      dom.noteSwitchFadeValue.textContent = `${state.noteSwitchFadeSeconds.toFixed(state.noteSwitchFadeSeconds % 1 ? 1 : 0)}s`;
+      renderPadSettingsUi(dom, state);
       audioEngine.setLoopFade(state.loopFadeSeconds);
     }
 
     function updateSwitch(button, enabled) {
-      button.classList.toggle("active", enabled);
+      updateSwitchUi(button, enabled);
     }
 
     function updateVolumeUI() {
-      const value = Math.round(state.volume * 100);
-      dom.volumeSlider.value = String(value);
-      dom.volumeStrip.style.setProperty("--volume-percent", `${value}%`);
-      dom.volumeStrip.classList.toggle("muted", value === 0);
-      dom.volumeStrip.classList.toggle("hidden", !state.showVolumeControl);
+      updateVolumeUi(dom, state);
     }
 
     function updateProgressVisibility() {
@@ -1048,141 +578,17 @@
     }
 
     function renderThemeMenu() {
-      dom.themeMenu.innerHTML = "";
-
-      const activePad = getActivePad();
-      dom.themeButton.textContent = activePad?.manifest.name || "Nenhum pad";
-
-      const title = document.createElement("div");
-      title.className = "pad-menu-title";
-      title.textContent = "Pads";
-      dom.themeMenu.appendChild(title);
-
-      const list = document.createElement("div");
-      list.className = "pad-list";
-
-      if (!state.pads.length) {
-        const empty = document.createElement("div");
-        empty.className = "theme-item";
-        empty.style.pointerEvents = "none";
-        empty.innerHTML = `<span class="pad-name">Nenhum pad importado</span><span class="pad-meta">Importe um ZIP ou pasta</span>`;
-        list.appendChild(empty);
-      } else {
-        for (const pad of state.pads) {
-          const item = document.createElement("div");
-          const cloudFile = cloudPadMap.get(pad.id);
-          const cloudStatus = getPadCloudStatus(pad);
-          const operation = cloudOperations.get(pad.id);
-          const busy = Boolean(operation);
-          const hasDeletePanel = pendingDeletePadId === pad.id;
-          item.className = `theme-item pad-item${pad.id === state.activePadId ? " active" : ""}${busy ? " syncing" : ""}`;
-          item.dataset.padId = pad.id;
-
-          const meta = [
-            pad.manifest.creator,
-            pad.manifest.version ? `v${pad.manifest.version}` : "",
-            pad.manifest.updatedAt || ""
-          ].filter(Boolean).join(" · ");
-
-          item.innerHTML = `
-            <button class="pad-select" type="button" data-pad-id="${escapeHtml(pad.id)}">
-              <span class="pad-name">${escapeHtml(pad.manifest.name)}</span>
-              <span class="pad-meta">${escapeHtml(meta || "Sem metadados")}</span>
-            </button>
-            <div class="pad-item-tools">
-              <span class="cloud-status cloud-state-${cloudStatus.state}" title="${escapeHtml(cloudStatus.label)}">${iconSvg("cloud")}</span>
-              <button class="pad-icon-button" type="button" data-cloud-action="upload" data-pad-id="${escapeHtml(pad.id)}" aria-label="Salvar backup na nuvem" title="Salvar backup na nuvem" ${busy ? "disabled" : ""}>${iconSvg("upload")}</button>
-              <button class="pad-icon-button" type="button" data-cloud-action="download" data-pad-id="${escapeHtml(pad.id)}" aria-label="Restaurar da nuvem" title="Restaurar da nuvem" ${!cloudFile || busy ? "disabled" : ""}>${iconSvg("download")}</button>
-              <button class="pad-icon-button danger" type="button" data-cloud-action="delete-cloud" data-pad-id="${escapeHtml(pad.id)}" aria-label="Excluir backup da nuvem" title="Excluir backup da nuvem" ${!cloudFile || busy ? "disabled" : ""}>${iconSvg("trash")}</button>
-              <button class="pad-icon-button danger" type="button" data-pad-action="delete" data-pad-id="${escapeHtml(pad.id)}" aria-label="Excluir pad" title="Excluir pad">${iconSvg("close")}</button>
-            </div>
-            ${operation ? `
-              <div class="pad-sync-progress" aria-label="${escapeHtml(operation.text)}">
-                <div class="pad-sync-bar" style="width: ${Math.max(0, Math.min(100, Number(operation.progress) || 0))}%"></div>
-                <span>${escapeHtml(operation.text)}</span>
-              </div>
-            ` : ""}
-            ${hasDeletePanel ? `
-              <div class="delete-panel">
-                <div class="delete-warning">${cloudFile ? "Escolha onde excluir. Excluir da nuvem remove o backup deste pad." : "Este pad nao tem backup na nuvem."}</div>
-                <div class="delete-options">
-                  <button class="menu-button danger" type="button" data-pad-action="delete-local" data-pad-id="${escapeHtml(pad.id)}">Excluir localmente</button>
-                  ${cloudFile ? `<button class="menu-button danger" type="button" data-pad-action="delete-cloud" data-pad-id="${escapeHtml(pad.id)}">Excluir da nuvem</button>` : ""}
-                  ${cloudFile ? `<button class="menu-button danger strong" type="button" data-pad-action="delete-both" data-pad-id="${escapeHtml(pad.id)}">Excluir ambos</button>` : ""}
-                  <button class="menu-button secondary" type="button" data-pad-action="cancel-delete" data-pad-id="${escapeHtml(pad.id)}">Cancelar</button>
-                </div>
-              </div>
-            ` : ""}
-          `;
-
-          list.appendChild(item);
-        }
-      }
-
-      dom.themeMenu.appendChild(list);
-
-      const importTitle = document.createElement("div");
-      importTitle.className = "pad-menu-title";
-      importTitle.textContent = "Importar";
-      dom.themeMenu.appendChild(importTitle);
-
-      const importActions = document.createElement("div");
-      importActions.className = "import-actions";
-      importActions.innerHTML = `
-        <button class="menu-button" id="importZipButton" type="button">ZIP</button>
-        <button class="menu-button" id="importFolderButton" type="button">Pasta</button>
-      `;
-      dom.themeMenu.appendChild(importActions);
-
-      const linkImport = document.createElement("div");
-      linkImport.className = "link-import";
-      linkImport.innerHTML = `
-        <input class="link-input" id="importLinkInput" type="url" placeholder="Link direto do ZIP" />
-        <button class="menu-button" id="importLinkButton" type="button">OK</button>
-      `;
-      dom.themeMenu.appendChild(linkImport);
-
-      const cloudActions = document.createElement("div");
-      cloudActions.className = "cloud-import-actions";
-      cloudActions.innerHTML = `
-        <button class="menu-button primary" id="importCloudButton" type="button">Importar da nuvem</button>
-        <button class="menu-button secondary" id="refreshCloudButton" type="button" aria-label="Atualizar nuvem" title="Atualizar nuvem">${iconSvg("refresh")}</button>
-      `;
-      dom.themeMenu.appendChild(cloudActions);
-
-      if (cloudImportOpen) {
-        const cloudList = document.createElement("div");
-        cloudList.className = "cloud-import-list";
-
-        if (!cloudState.signedIn) {
-          cloudList.innerHTML = `<div class="cloud-import-empty">Entre com Google para listar backups.</div>`;
-        } else if (!cloudPadMap.size) {
-          cloudList.innerHTML = `<div class="cloud-import-empty">Nenhum backup encontrado na nuvem.</div>`;
-        } else {
-          for (const file of [...cloudPadMap.values()].sort((a, b) => a.padName.localeCompare(b.padName))) {
-            const localExists = state.pads.some(pad => pad.id === file.padId);
-            const operation = cloudOperations.get(file.padId);
-            cloudList.insertAdjacentHTML("beforeend", `
-              <div class="cloud-import-item${operation ? " syncing" : ""}">
-                <div class="cloud-import-copy">
-                  <span class="pad-name">${escapeHtml(file.padName)}</span>
-                  <span class="pad-meta">${escapeHtml([file.version ? `v${file.version}` : "", file.updatedAt, file.size ? formatBytes(file.size) : ""].filter(Boolean).join(" · ") || "Backup na nuvem")}</span>
-                </div>
-                <button class="menu-button ${localExists ? "secondary" : "primary"}" type="button" data-cloud-action="download-file" data-cloud-file-id="${escapeHtml(file.fileId)}">${localExists ? "Restaurar" : "Baixar"}</button>
-              </div>
-            `);
-          }
-        }
-
-        dom.themeMenu.appendChild(cloudList);
-      }
-
-      const activeActions = document.createElement("div");
-      activeActions.className = "pad-actions single";
-      activeActions.innerHTML = `
-        ${activePad?.manifest.updateUrl ? `<button class="menu-button" id="updatePadButton" type="button">Atualizar</button>` : ""}
-      `;
-      if (activePad?.manifest.updateUrl) dom.themeMenu.appendChild(activeActions);
+      renderThemeMenuUi({
+        dom,
+        activePad: getActivePad(),
+        cloudImportOpen,
+        cloudOperations,
+        cloudPadMap,
+        cloudState,
+        getPadCloudStatus,
+        pendingDeletePadId,
+        pads: state.pads
+      });
     }
 
     function selectPad(padId, options = {}) {
@@ -1409,303 +815,79 @@
       trySet("seekforward", () => changeActiveVariation(1));
     }
 
-    function startGesture(event) {
-      const ignored = event.target.closest(".header, .arrow, .menu");
-      const noteId = event.target.closest(".note")?.dataset.noteId ?? null;
-
-      const gesture = {
-        startX: event.clientX,
-        startY: event.clientY,
-        noteId,
-        ignored: Boolean(ignored),
-        longPressTriggered: false,
-        longPressTimer: 0
-      };
-
-      if (!gesture.ignored && noteId && state.playingNoteId === noteId) {
-        gesture.longPressTimer = window.setTimeout(() => {
-          const activeGesture = state.gestures.get(event.pointerId);
-          if (!activeGesture) return;
-
-          activeGesture.longPressTriggered = true;
-          togglePauseActiveNote(noteId);
-        }, LONG_PRESS_MS);
-      }
-
-      state.gestures.set(event.pointerId, gesture);
+    async function signOutCloud() {
+      if (!cloudSync) return;
+      await cloudSync.signOut();
+      cloudPadMap = new Map();
+      cloudImportOpen = false;
+      renderThemeMenu();
+      setStatus("Google Drive desconectado.");
     }
 
-    function finishGesture(event) {
-      const gesture = state.gestures.get(event.pointerId);
-      if (!gesture) return;
-
-      state.gestures.delete(event.pointerId);
-      window.clearTimeout(gesture.longPressTimer);
-
-      if (gesture.ignored || gesture.longPressTriggered) return;
-
-      const dx = event.clientX - gesture.startX;
-      const dy = event.clientY - gesture.startY;
-      const absX = Math.abs(dx);
-      const distance = Math.hypot(dx, dy);
-      const hasActiveNote = Boolean(state.playingNoteId || state.selectedNoteId);
-      const isSwipe = state.swipeVariation && hasActiveNote && distance > SWIPE_TOTAL_DISTANCE && absX > SWIPE_MIN_HORIZONTAL;
-      const isTap = !isSwipe && distance < TAP_DISTANCE && Boolean(gesture.noteId);
-
-      if (isSwipe) {
-        const now = performance.now();
-        if (now - state.lastSwipeAt < SWIPE_COOLDOWN_MS) return;
-        state.lastSwipeAt = now;
-        changeActiveVariation(dx > 0 ? -1 : 1);
+    async function saveCurrentPadConfig() {
+      if (!state.activePadId) {
+        setStatus("Nenhum pad selecionado.");
         return;
       }
 
-      if (isTap) toggleNote(gesture.noteId);
+      await saveConfigForPad(state.activePadId, getPadConfig());
+      setStatus("Configuração salva no pad atual.");
+    }
+
+    async function saveAllPadsConfig() {
+      if (!state.pads.length) {
+        setStatus("Nenhum pad importado.");
+        return;
+      }
+
+      const config = getPadConfig();
+
+      for (const pad of state.pads) {
+        pad.config = {
+          ...DEFAULT_PAD_CONFIG,
+          ...(pad.config || {}),
+          ...config,
+          variationByNote: normalizeVariationByNote(pad, pad.config?.variationByNote)
+        };
+        await savePad(pad);
+      }
+
+      setStatus("Configuração salva em todos os pads.");
     }
 
     function bindEvents() {
-      dom.padGrid.addEventListener("pointerdown", event => {
-        const arrow = event.target.closest(".arrow");
-
-        if (arrow) {
-          event.stopPropagation();
-          changeActiveVariation(arrow.dataset.action === "next" ? 1 : -1);
-          return;
-        }
-
-        startGesture(event);
-      }, { passive: true });
-
-      dom.padGrid.addEventListener("pointermove", event => {
-        const gesture = state.gestures.get(event.pointerId);
-        if (!gesture?.longPressTimer) return;
-
-        const distance = Math.hypot(event.clientX - gesture.startX, event.clientY - gesture.startY);
-
-        if (distance > TAP_DISTANCE) {
-          window.clearTimeout(gesture.longPressTimer);
-          gesture.longPressTimer = 0;
-        }
-      }, { passive: true });
-
-      dom.padGrid.addEventListener("pointerup", finishGesture, { passive: true });
-
-      dom.padGrid.addEventListener("pointercancel", event => {
-        const gesture = state.gestures.get(event.pointerId);
-        if (gesture?.longPressTimer) window.clearTimeout(gesture.longPressTimer);
-        state.gestures.delete(event.pointerId);
-      }, { passive: true });
-
-      dom.padGrid.addEventListener("keydown", event => {
-        const noteId = event.target.closest(".note")?.dataset.noteId;
-        if (!noteId || !["Enter", " "].includes(event.key)) return;
-
-        event.preventDefault();
-        toggleNote(noteId);
-      });
-
-      dom.themeButton.addEventListener("click", event => {
-        event.stopPropagation();
-        dom.settings.classList.remove("open");
-        renderThemeMenu();
-        dom.themePicker.classList.toggle("open");
-        dom.menuBackdrop.classList.toggle("active", dom.themePicker.classList.contains("open"));
-      });
-
-      dom.themeMenu.addEventListener("click", onThemeMenuClick);
-      dom.settingsButton.addEventListener("click", onSettingsClick);
-      dom.settingsMenu.addEventListener("click", event => event.stopPropagation());
-      dom.googleSignInButton.addEventListener("click", async () => {
-        try {
-          await ensureCloudSignedIn();
-          await refreshCloudPads();
-          setStatus("Google Drive conectado.");
-        } catch (error) {
-          console.error(error);
-          setStatus(error.message);
-        }
-      });
-      dom.googleSignOutButton.addEventListener("click", async () => {
-        if (!cloudSync) return;
-        await cloudSync.signOut();
-        cloudPadMap = new Map();
-        cloudImportOpen = false;
-        renderThemeMenu();
-        setStatus("Google Drive desconectado.");
-      });
-      dom.notationToggle.addEventListener("click", toggleNotation);
-
-      dom.stopOnThemeChange.addEventListener("click", () => {
-        state.stopOnThemeChange = !state.stopOnThemeChange;
-        updateSwitch(dom.stopOnThemeChange, state.stopOnThemeChange);
-      });
-
-      dom.resetVariationOnLeave.addEventListener("click", () => {
-        state.resetVariationOnLeave = !state.resetVariationOnLeave;
-        updateSwitch(dom.resetVariationOnLeave, state.resetVariationOnLeave);
-
-        if (state.resetVariationOnLeave) {
-          resetAllVariations({ persist: true });
-          requestRender();
-        }
-      });
-
-      dom.loopFadeSeconds.addEventListener("input", () => {
-        audioEngine.setLoopFade(Number(dom.loopFadeSeconds.value) || 0);
-        dom.loopFadeValue.textContent = `${state.loopFadeSeconds.toFixed(state.loopFadeSeconds % 1 ? 1 : 0)}s`;
-      });
-
-      dom.noteSwitchFadeSeconds.addEventListener("input", () => {
-        audioEngine.setNoteSwitchFade(Number(dom.noteSwitchFadeSeconds.value) || 0);
-        dom.noteSwitchFadeValue.textContent = `${state.noteSwitchFadeSeconds.toFixed(state.noteSwitchFadeSeconds % 1 ? 1 : 0)}s`;
-      });
-
-      dom.volumeSlider.addEventListener("input", () => {
-        audioEngine.setVolume(Number(dom.volumeSlider.value) / 100);
-        updateVolumeUI();
-        scheduleGlobalSave();
-      });
-
-      progressUi.bindSlider({
-        onSeekByRatio: ratio => audioEngine.seekByRatio(ratio)
-      });
-
-
-      dom.showVolumeControl.addEventListener("click", () => {
-        state.showVolumeControl = !state.showVolumeControl;
-        updateSwitch(dom.showVolumeControl, state.showVolumeControl);
-        updateVolumeUI();
-        scheduleGlobalSave();
-      });
-
-      dom.showProgressControl.addEventListener("click", () => {
-        state.showProgressControl = !state.showProgressControl;
-        updateSwitch(dom.showProgressControl, state.showProgressControl);
-        updateProgressVisibility();
-        scheduleGlobalSave();
-      });
-
-      dom.keepScreenAwake.addEventListener("click", () => {
-        state.keepScreenAwake = !state.keepScreenAwake;
-        updateSwitch(dom.keepScreenAwake, state.keepScreenAwake);
-        updateWakeButton();
-        updateWakeLock();
-        scheduleGlobalSave();
-      });
-
-      dom.animateActivePad.addEventListener("click", () => {
-        state.animateActivePad = !state.animateActivePad;
-        updateSwitch(dom.animateActivePad, state.animateActivePad);
-        updateAnimateActivePad();
-        scheduleGlobalSave();
-      });
-
-      dom.swipeVariation.addEventListener("click", () => {
-        state.swipeVariation = !state.swipeVariation;
-        updateSwitch(dom.swipeVariation, state.swipeVariation);
-        scheduleGlobalSave();
-      });
-
-      dom.wakeButton.addEventListener("click", event => {
-        event.stopPropagation();
-        state.keepScreenAwake = !state.keepScreenAwake;
-        updateSwitch(dom.keepScreenAwake, state.keepScreenAwake);
-        updateWakeButton();
-        updateWakeLock();
-        scheduleGlobalSave();
-      });
-
-      dom.fullscreenButton.addEventListener("click", async event => {
-        event.stopPropagation();
-
-        try {
-          await toggleFullscreen();
-        } catch {
-          setStatus("Tela cheia não foi permitida pelo navegador.");
-        }
-      });
-
-      dom.saveCurrentPadConfigButton.addEventListener("click", async () => {
-        if (!state.activePadId) {
-          setStatus("Nenhum pad selecionado.");
-          return;
-        }
-
-        await saveConfigForPad(state.activePadId, getPadConfig());
-        setStatus("Configuração salva no pad atual.");
-      });
-
-      dom.saveAllPadsConfigButton.addEventListener("click", async () => {
-        if (!state.pads.length) {
-          setStatus("Nenhum pad importado.");
-          return;
-        }
-
-        const config = getPadConfig();
-
-        for (const pad of state.pads) {
-          pad.config = {
-            ...DEFAULT_PAD_CONFIG,
-            ...(pad.config || {}),
-            ...config,
-            variationByNote: normalizeVariationByNote(pad, pad.config?.variationByNote)
-          };
-          await savePad(pad);
-        }
-
-        setStatus("Configuração salva em todos os pads.");
-      });
-
-      dom.zipInput.addEventListener("change", async () => {
-        const file = dom.zipInput.files?.[0];
-        dom.zipInput.value = "";
-        if (!file) return;
-
-        try {
-          await importZipFile(file);
-        } catch (error) {
-          console.error(error);
-          setStatus(error.message);
-        }
-      });
-
-      dom.folderInput.addEventListener("change", async () => {
-        const files = dom.folderInput.files;
-        dom.folderInput.value = "";
-        if (!files?.length) return;
-
-        try {
-          await importFolderFiles(files);
-        } catch (error) {
-          console.error(error);
-          setStatus(error.message);
-        }
-      });
-
-      dom.menuBackdrop.addEventListener("click", event => {
-        event.stopPropagation();
-        closeMenus();
-      });
-
-      document.addEventListener("click", closeMenus);
-
-      document.addEventListener("visibilitychange", () => {
-        updateWakeLock();
-      });
-
-      window.addEventListener("focus", () => {
-        updateWakeLock();
-      });
-
-      window.addEventListener("pageshow", () => {
-        updateWakeLock();
-      });
-
-      window.addEventListener("beforeunload", releaseWakeLock);
-
-      window.addEventListener("error", event => {
-        console.error(event.error || event.message);
-        setStatus(`Erro no app: ${event.message}`);
+      bindAppEvents({
+        audioEngine,
+        changeActiveVariation,
+        closeMenus,
+        dom,
+        ensureCloudSignedIn,
+        gestureController,
+        importFolderFiles,
+        importZipFile,
+        onSettingsClick,
+        onThemeMenuClick,
+        progressUi,
+        refreshCloudPads,
+        releaseWakeLock,
+        renderThemeMenu,
+        requestRender,
+        resetAllVariations,
+        saveAllPadsConfig,
+        saveCurrentPadConfig,
+        scheduleGlobalSave,
+        setStatus,
+        signOutCloud,
+        state,
+        toggleFullscreen,
+        toggleNotation,
+        toggleNote,
+        updateAnimateActivePad,
+        updateProgressVisibility,
+        updateSwitch,
+        updateVolumeUI,
+        updateWakeButton,
+        updateWakeLock
       });
     }
 
