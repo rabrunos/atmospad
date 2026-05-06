@@ -1,3 +1,6 @@
+// Note: browsers may keep the screen on during audio playback via their own
+// media playback policy, independently of the Wake Lock API. That behavior
+// is controlled by the browser/OS and is not affected by this module.
 export function createWakeLockController(isEnabled) {
   let wakeLock = null;
   let wakeLockRetryTimer = 0;
@@ -8,6 +11,14 @@ export function createWakeLockController(isEnabled) {
 
     try {
       wakeLock = await navigator.wakeLock.request("screen");
+
+      // Guard: setting may have been disabled while the request was in-flight.
+      if (!isEnabled()) {
+        try { await wakeLock.release(); } catch {}
+        wakeLock = null;
+        return;
+      }
+
       wakeLock.addEventListener("release", () => {
         wakeLock = null;
 
