@@ -186,3 +186,4 @@ Use this file as the execution checklist. Mark items only after implementation a
 - [ ] P13.6 — Define catalog data model
 - [ ] P13.7 — Prototype official import feed
 - [ ] P13.8 — Define licensing/security policy
+- [ ] P13.9 — Evaluate native app direction
