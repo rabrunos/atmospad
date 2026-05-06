@@ -22,10 +22,9 @@ Use this file as the execution checklist. Mark items only after implementation a
 - [ ] P1.6 — Improve Media Session metadata
 - [ ] P1.7 — Test Media Session controls
 - [ ] P1.8 — Improve Wake Lock unsupported message
-- [ ] P1.9 — Fix Wake Lock opt-out during playback
-- [ ] P1.10 — Test Wake Lock edge cases
-- [ ] P1.11 — Refine menu touch targets
-- [ ] P1.12 — Test portrait/landscape layout
+- [ ] P1.9 — Test Wake Lock edge cases
+- [ ] P1.10 — Refine menu touch targets
+- [ ] P1.11 — Test portrait/landscape layout
 
 ## Phase 2 — Package safety and import UX
 
@@ -187,4 +186,3 @@ Use this file as the execution checklist. Mark items only after implementation a
 - [ ] P13.6 — Define catalog data model
 - [ ] P13.7 — Prototype official import feed
 - [ ] P13.8 — Define licensing/security policy
-- [ ] P13.9 — Evaluate native app direction
