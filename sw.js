@@ -1,6 +1,6 @@
 "use strict";
 
-// Refresh the existing 0.7.6 cache in place for the Lyrics performance-mode assets.
+// Refresh the existing 0.7.6 cache in place for the Holyrics QR-pairing assets.
 const CACHE_NAME = "atmospad-static-v0.7.6";
 
 const STATIC_ASSETS = [
@@ -19,6 +19,7 @@ const STATIC_ASSETS = [
   "./src/audio/audio-engine.js",
   "./src/browser/connectivity.js",
   "./src/browser/fullscreen.js",
+  "./src/browser/holyrics-qr-scanner.js",
   "./src/browser/media-session.js",
   "./src/browser/wake-lock.js",
   "./src/config/constants.js",
@@ -30,6 +31,7 @@ const STATIC_ASSETS = [
   "./src/i18n/translations/en.js",
   "./src/i18n/translations/pt-BR.js",
   "./src/holyrics/holyrics-client.js",
+  "./src/holyrics/holyrics-qr-credential.js",
   "./src/input/events.js",
   "./src/input/gestures.js",
   "./src/pads/pad-backup.js",

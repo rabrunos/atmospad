@@ -14,7 +14,13 @@
     .holyrics-setup[hidden],
     .holyrics-return[hidden],
     .holyrics-empty[hidden],
-    .holyrics-next-preview[hidden] {
+    .holyrics-next-preview[hidden],
+    .holyrics-connection-fields[hidden],
+    .holyrics-form-actions[hidden],
+    .holyrics-field[hidden],
+    .holyrics-qr-support[hidden],
+    .holyrics-scanner[hidden],
+    .holyrics-form-actions button[hidden] {
       display: none;
     }
 
@@ -41,9 +47,13 @@
 
     .holyrics-setup {
       width: min(100%, 620px);
+      max-height: 100%;
       margin: auto;
+      padding: 2px;
       display: grid;
       gap: 14px;
+      overflow-y: auto;
+      overscroll-behavior: contain;
     }
 
     .holyrics-help {
@@ -57,6 +67,11 @@
       display: grid;
       grid-template-columns: minmax(0, 1fr) minmax(92px, .35fr);
       gap: 10px;
+    }
+
+    .holyrics-connection-fields {
+      display: grid;
+      gap: 12px;
     }
 
     .holyrics-field {
@@ -94,8 +109,14 @@
       gap: 10px;
     }
 
+    .holyrics-form-actions {
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
     .holyrics-connect,
-    .holyrics-disconnect {
+    .holyrics-disconnect,
+    .holyrics-secondary-action {
       min-height: 42px;
       border: 1px solid rgba(34,211,238,.3);
       border-radius: 999px;
@@ -109,6 +130,29 @@
     .holyrics-connect:disabled {
       opacity: .58;
       cursor: wait;
+    }
+
+    .holyrics-secondary-action {
+      border-color: rgba(255,255,255,.14);
+      background: rgba(255,255,255,.065);
+      color: rgba(255,255,255,.82);
+    }
+
+    .holyrics-secondary-action:disabled {
+      opacity: .58;
+      cursor: wait;
+    }
+
+    .holyrics-text-action {
+      min-height: 34px;
+      margin-inline-start: auto;
+      padding: 0 5px;
+      background: transparent;
+      color: rgba(255,255,255,.56);
+      font-size: .74rem;
+      font-weight: 760;
+      text-decoration: underline;
+      text-underline-offset: 3px;
     }
 
     .holyrics-disconnect {
@@ -129,6 +173,61 @@
 
     .holyrics-message.error {
       color: #fda4af;
+    }
+
+    .holyrics-qr-support {
+      border: 1px solid rgba(251,191,36,.18);
+      border-radius: 12px;
+      background: rgba(251,191,36,.055);
+      color: rgba(253,230,138,.82);
+      padding: 9px 11px;
+      font-size: .76rem;
+      line-height: 1.4;
+    }
+
+    .holyrics-scanner {
+      min-width: 0;
+      display: grid;
+      justify-items: center;
+      gap: 12px;
+    }
+
+    .holyrics-scanner p {
+      margin: 0;
+      color: rgba(255,255,255,.84);
+      font-size: .86rem;
+      font-weight: 820;
+      text-align: center;
+    }
+
+    .holyrics-camera-frame {
+      position: relative;
+      width: min(100%, 440px);
+      aspect-ratio: 4 / 3;
+      overflow: hidden;
+      border: 1px solid rgba(34,211,238,.28);
+      border-radius: 20px;
+      background: rgba(0,0,0,.55);
+      box-shadow: 0 18px 50px rgba(0,0,0,.24);
+    }
+
+    .holyrics-camera-frame video {
+      width: 100%;
+      height: 100%;
+      display: block;
+      object-fit: cover;
+    }
+
+    .holyrics-camera-guide {
+      position: absolute;
+      inset: 50% auto auto 50%;
+      width: min(58%, 230px);
+      aspect-ratio: 1;
+      border: 2px solid rgba(125,249,255,.86);
+      border-radius: 18px;
+      box-shadow: 0 0 0 999px rgba(0,0,0,.24), 0 0 28px rgba(34,211,238,.2);
+      pointer-events: none;
+      transform: translate(-50%, -50%);
     }
 
     .holyrics-return {
@@ -388,6 +487,11 @@
         padding-top: clamp(7px, 1.3vh, 12px);
         font-size: clamp(.84rem, 2.5vh, 1.25rem);
       }
+
+      .holyrics-camera-frame {
+        width: min(52vw, 440px);
+        max-height: 48dvh;
+      }
     }
 
     @media (max-width: 520px) {
@@ -419,6 +523,19 @@
 
       body.lyrics-mode .holyrics-lyrics {
         font-size: clamp(1.25rem, 7vw, 2.2rem);
+      }
+
+      .holyrics-form-actions {
+        align-items: stretch;
+      }
+
+      .holyrics-connect,
+      .holyrics-secondary-action {
+        flex: 1 1 100%;
+      }
+
+      .holyrics-text-action {
+        margin-inline: auto;
       }
     }
 

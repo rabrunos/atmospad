@@ -267,24 +267,38 @@
 
         <form class="holyrics-setup" id="holyricsForm">
           <p class="holyrics-help" data-i18n="holyrics.help">Conecte ao computador com Holyrics na mesma rede. O token precisa apenas da permissão GetCurrentPresentation.</p>
-          <div class="holyrics-address-fields">
-            <label class="holyrics-field">
-              <span data-i18n="holyrics.host">IP ou host</span>
-              <input id="holyricsHost" type="text" inputmode="url" autocomplete="off" spellcheck="false" placeholder="192.168.1.10" data-i18n-placeholder="holyrics.hostPlaceholder" required />
-            </label>
-            <label class="holyrics-field holyrics-port-field">
-              <span data-i18n="holyrics.port">Porta</span>
-              <input id="holyricsPort" type="number" inputmode="numeric" min="1" max="65535" value="8091" required />
+          <div class="holyrics-connection-fields" id="holyricsConnectionFields">
+            <div class="holyrics-address-fields">
+              <label class="holyrics-field">
+                <span data-i18n="holyrics.host">IP ou host</span>
+                <input id="holyricsHost" type="text" inputmode="url" autocomplete="off" spellcheck="false" placeholder="192.168.1.10" data-i18n-placeholder="holyrics.hostPlaceholder" required />
+              </label>
+              <label class="holyrics-field holyrics-port-field">
+                <span data-i18n="holyrics.port">Porta</span>
+                <input id="holyricsPort" type="number" inputmode="numeric" min="1" max="65535" value="8091" required />
+              </label>
+            </div>
+            <label class="holyrics-field" id="holyricsTokenField">
+              <span data-i18n="holyrics.token">Token de acesso</span>
+              <input id="holyricsToken" type="password" autocomplete="off" data-i18n-placeholder="holyrics.tokenPlaceholder" required />
             </label>
           </div>
-          <label class="holyrics-field">
-            <span data-i18n="holyrics.token">Token de acesso</span>
-            <input id="holyricsToken" type="password" autocomplete="off" data-i18n-placeholder="holyrics.tokenPlaceholder" required />
-          </label>
-          <div class="holyrics-form-actions">
-            <button class="holyrics-connect" id="holyricsConnectButton" type="submit" data-i18n="holyrics.connect">Conectar</button>
+          <div class="holyrics-form-actions" id="holyricsFormActions">
+            <button class="holyrics-connect" id="holyricsQrButton" type="button" data-i18n="holyrics.pairQrAndConnect">Vincular QR e conectar</button>
+            <button class="holyrics-secondary-action" id="holyricsConnectButton" type="submit" data-i18n="holyrics.connectWithTokenOnly">Conectar somente com token</button>
+            <button class="holyrics-secondary-action" id="holyricsUseManualButton" type="button" data-i18n="holyrics.useManualToken" hidden>Usar token manualmente</button>
+            <button class="holyrics-text-action" id="holyricsForgetQrButton" type="button" data-i18n="holyrics.forgetQrPairing" hidden>Esquecer vínculo QR</button>
           </div>
+          <div class="holyrics-qr-support" id="holyricsQrSupport" hidden></div>
           <div class="holyrics-message" id="holyricsSetupMessage" role="status" aria-live="polite"></div>
+          <div class="holyrics-scanner" id="holyricsScanner" hidden>
+            <p data-i18n="holyrics.qrInstruction">Aponte a câmera para o QR exibido pelo Holyrics</p>
+            <div class="holyrics-camera-frame">
+              <video id="holyricsQrVideo" playsinline muted aria-label="Câmera para leitura do QR do Holyrics" data-i18n-aria-label="holyrics.qrCameraLabel"></video>
+              <div class="holyrics-camera-guide" aria-hidden="true"></div>
+            </div>
+            <button class="holyrics-secondary-action" id="holyricsQrCancelButton" type="button" data-i18n="holyrics.cancelQrScan">Cancelar leitura</button>
+          </div>
         </form>
 
         <div class="holyrics-return" id="holyricsReturn" hidden>
