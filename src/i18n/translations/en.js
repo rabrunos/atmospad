@@ -12,6 +12,37 @@ export const en = {
     progressLabel: "Pad",
     padGridLabel: "Note pads"
   },
+  holyrics: {
+    open: "Holyrics return",
+    close: "Close Holyrics return",
+    eyebrow: "Lyrics return",
+    title: "Holyrics",
+    help: "Connect to the computer running Holyrics on the same network. The token only needs the GetCurrentPresentation permission.",
+    host: "IP or host",
+    hostPlaceholder: "192.168.1.10",
+    port: "Port",
+    token: "Access token",
+    tokenPlaceholder: "Token created in Holyrics",
+    connect: "Connect",
+    connecting: "Connecting…",
+    connected: "Connected",
+    reconnecting: "Reconnecting…",
+    disconnect: "Disconnect",
+    slideIndicator: "slide {current}/{total}",
+    noPresentation: "No lyrics are being displayed.",
+    connectionLost: "Connection lost. Trying to reconnect…",
+    errors: {
+      invalidAddress: "Check the IP/host and port of the computer running Holyrics.",
+      missingToken: "Enter the access token created in Holyrics.",
+      cryptoUnavailable: "This browser does not provide the cryptography required for a secure connection.",
+      permission: "The token cannot read the current presentation. Enable only GetCurrentPresentation in Holyrics.",
+      authentication: "Invalid token. Check the token created in Holyrics.",
+      timeout: "Holyrics did not respond. Check the IP, port, and whether the API Server is running.",
+      network: "Could not access Holyrics. Check the network and allow local network access in the browser.",
+      invalidResponse: "Holyrics returned an unexpected response. Check the API Server version and configuration.",
+      api: "Holyrics rejected the read request for the current presentation."
+    }
+  },
   settings: {
     offlineStatus: "No connection - local pads keep working normally.",
     cloud: "Cloud",

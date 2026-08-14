@@ -12,6 +12,37 @@ export const ptBR = {
     progressLabel: "Pad",
     padGridLabel: "Pads de notas"
   },
+  holyrics: {
+    open: "Retorno do Holyrics",
+    close: "Fechar retorno do Holyrics",
+    eyebrow: "Retorno de letras",
+    title: "Holyrics",
+    help: "Conecte ao computador com Holyrics na mesma rede. O token precisa apenas da permissão GetCurrentPresentation.",
+    host: "IP ou host",
+    hostPlaceholder: "192.168.1.10",
+    port: "Porta",
+    token: "Token de acesso",
+    tokenPlaceholder: "Token criado no Holyrics",
+    connect: "Conectar",
+    connecting: "Conectando…",
+    connected: "Conectado",
+    reconnecting: "Reconectando…",
+    disconnect: "Desconectar",
+    slideIndicator: "slide {current}/{total}",
+    noPresentation: "Nenhuma letra em exibição.",
+    connectionLost: "Conexão perdida. Tentando reconectar…",
+    errors: {
+      invalidAddress: "Confira o IP/host e a porta do computador com Holyrics.",
+      missingToken: "Informe o token de acesso criado no Holyrics.",
+      cryptoUnavailable: "Este navegador não oferece a criptografia necessária para conectar com segurança.",
+      permission: "O token não tem permissão para ler a apresentação atual. Libere apenas GetCurrentPresentation no Holyrics.",
+      authentication: "Token inválido. Confira o token criado no Holyrics.",
+      timeout: "O Holyrics não respondeu. Confira o IP, a porta e se o API Server está ativo.",
+      network: "Não foi possível acessar o Holyrics. Confira a rede e permita o acesso à rede local no navegador.",
+      invalidResponse: "O Holyrics retornou uma resposta inesperada. Confira a versão e a configuração do API Server.",
+      api: "O Holyrics recusou a solicitação de leitura da apresentação atual."
+    }
+  },
   settings: {
     offlineStatus: "Sem conexão - pads locais funcionam normalmente.",
     cloud: "Nuvem",

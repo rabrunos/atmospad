@@ -43,6 +43,15 @@
         </svg>
       </button>
 
+      <button class="icon-button" id="holyricsButton" type="button" aria-label="Holyrics return" data-i18n-aria-label="holyrics.open" aria-controls="holyricsPanel" aria-expanded="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M6 3h9l3 3v15H6z"></path>
+          <path d="M14 3v4h4"></path>
+          <path d="M9 11h6"></path>
+          <path d="M9 15h6"></path>
+        </svg>
+      </button>
+
       <div class="settings" id="settings">
         <button class="icon-button" id="settingsButton" type="button" aria-label="Settings" data-i18n-aria-label="shell.settings">
           <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -239,7 +248,59 @@
       </div>
     </section>
 
-    <section class="pad-grid" id="padGrid" aria-label="Note pads" data-i18n-aria-label="shell.padGridLabel"></section>
+    <div class="performance-area" id="performanceArea">
+      <section class="pad-grid" id="padGrid" aria-label="Note pads" data-i18n-aria-label="shell.padGridLabel"></section>
+
+      <aside class="holyrics-panel" id="holyricsPanel" aria-labelledby="holyricsPanelTitle" hidden>
+        <div class="holyrics-panel-head">
+          <div>
+            <div class="holyrics-eyebrow" data-i18n="holyrics.eyebrow">Retorno de letras</div>
+            <h2 id="holyricsPanelTitle" data-i18n="holyrics.title">Holyrics</h2>
+          </div>
+          <button class="holyrics-close" id="holyricsCloseButton" type="button" aria-label="Fechar retorno do Holyrics" data-i18n-aria-label="holyrics.close">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+              <path d="m6 6 12 12"></path>
+              <path d="m18 6-12 12"></path>
+            </svg>
+          </button>
+        </div>
+
+        <form class="holyrics-setup" id="holyricsForm">
+          <p class="holyrics-help" data-i18n="holyrics.help">Conecte ao computador com Holyrics na mesma rede. O token precisa apenas da permissão GetCurrentPresentation.</p>
+          <div class="holyrics-address-fields">
+            <label class="holyrics-field">
+              <span data-i18n="holyrics.host">IP ou host</span>
+              <input id="holyricsHost" type="text" inputmode="url" autocomplete="off" spellcheck="false" placeholder="192.168.1.10" data-i18n-placeholder="holyrics.hostPlaceholder" required />
+            </label>
+            <label class="holyrics-field holyrics-port-field">
+              <span data-i18n="holyrics.port">Porta</span>
+              <input id="holyricsPort" type="number" inputmode="numeric" min="1" max="65535" value="8091" required />
+            </label>
+          </div>
+          <label class="holyrics-field">
+            <span data-i18n="holyrics.token">Token de acesso</span>
+            <input id="holyricsToken" type="password" autocomplete="off" data-i18n-placeholder="holyrics.tokenPlaceholder" required />
+          </label>
+          <div class="holyrics-form-actions">
+            <button class="holyrics-connect" id="holyricsConnectButton" type="submit" data-i18n="holyrics.connect">Conectar</button>
+          </div>
+          <div class="holyrics-message" id="holyricsSetupMessage" role="status" aria-live="polite"></div>
+        </form>
+
+        <div class="holyrics-return" id="holyricsReturn" hidden>
+          <div class="holyrics-status-row">
+            <span class="holyrics-connection-status" id="holyricsConnectionStatus" role="status" aria-live="polite"></span>
+            <button class="holyrics-disconnect" id="holyricsDisconnectButton" type="button" data-i18n="holyrics.disconnect">Desconectar</button>
+          </div>
+          <div class="holyrics-presentation-meta">
+            <strong id="holyricsPresentationName"></strong>
+            <span id="holyricsSlideIndicator"></span>
+          </div>
+          <div class="holyrics-lyrics" id="holyricsLyrics" aria-live="polite"></div>
+          <div class="holyrics-empty" id="holyricsEmpty" data-i18n="holyrics.noPresentation">Nenhuma letra em exibição.</div>
+        </div>
+      </aside>
+    </div>
   </main>
 
   <div class="toast" id="toast"></div>

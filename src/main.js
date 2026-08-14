@@ -32,6 +32,7 @@ import { createPadLoader } from "./pads/pad-loader.js";
 import { loadAppInfo, renderAppInfo } from "./ui/app-info-ui.js";
 import { cacheDom } from "./ui/dom.js";
 import { renderLocalizedUi } from "./ui/localized-ui.js";
+import { createHolyricsReturnController } from "./ui/holyrics-return-ui.js";
 import { createMenuController } from "./ui/menu-controller.js";
 import { createProgressUiController } from "./ui/progress-ui.js";
 import { createPadsRenderer } from "./ui/render-pads.js";
@@ -125,12 +126,18 @@ const menuController = createMenuController({
   deleteLocalPad
 });
 
+const holyricsReturnController = createHolyricsReturnController({
+  dom,
+  closeMenus: menuController.closeMenus
+});
+
 function setStatus(message) {
   setStatusMessage(dom, message);
 }
 
 function refreshLocalizedUi() {
   renderLocalizedUi(dom);
+  holyricsReturnController.refreshLocalizedUi();
   renderGlobalSettingsUi(dom, state);
   renderPadSettingsUi(dom, state);
   renderCloudProfileUi(dom, cloudManager.getState());
@@ -608,6 +615,7 @@ async function init() {
   renderLocalizedUi(dom);
   padsRenderer.setupPads();
   bindEvents();
+  holyricsReturnController.init();
   applyPadConfig(DEFAULT_PAD_CONFIG);
   applyGlobalConfig();
   renderAppInfo(dom, DEFAULT_APP_INFO);

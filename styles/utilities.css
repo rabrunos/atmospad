@@ -161,6 +161,17 @@
       }
     }
 
+    @media (max-width: 340px) {
+      .brand {
+        display: none;
+      }
+
+      .header {
+        grid-template-columns: minmax(70px, 1fr) repeat(4, 36px);
+        gap: 6px;
+      }
+    }
+
     @media (prefers-reduced-motion: reduce) {
       body::after,
       body.animate-active-pad .note.selected,

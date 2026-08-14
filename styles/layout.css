@@ -9,3 +9,9 @@
       gap: clamp(8px, 1.6vw, 14px);
       overflow: hidden;
     }
+
+    .performance-area {
+      min-width: 0;
+      min-height: 0;
+      display: grid;
+    }
