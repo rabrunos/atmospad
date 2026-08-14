@@ -6,7 +6,7 @@ import {
   TAP_DISTANCE
 } from "../config/constants.js";
 
-export function createGestureController({ getState, onLongPress, onSwipe, onTap }) {
+export function createGestureController({ getState, isSwipeEnabled = state => state.swipeVariation, onLongPress, onSwipe, onTap }) {
   const gestures = new Map();
 
   function start(event) {
@@ -63,7 +63,7 @@ export function createGestureController({ getState, onLongPress, onSwipe, onTap 
     const absX = Math.abs(dx);
     const distance = Math.hypot(dx, dy);
     const hasActiveNote = Boolean(state.playingNoteId || state.selectedNoteId);
-    const isSwipe = state.swipeVariation && hasActiveNote && distance > SWIPE_TOTAL_DISTANCE && absX > SWIPE_MIN_HORIZONTAL;
+    const isSwipe = isSwipeEnabled(state) && hasActiveNote && distance > SWIPE_TOTAL_DISTANCE && absX > SWIPE_MIN_HORIZONTAL;
     const isTap = !isSwipe && distance < TAP_DISTANCE && Boolean(gesture.noteId);
 
     if (isSwipe) {

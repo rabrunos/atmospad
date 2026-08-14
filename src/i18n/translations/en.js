@@ -15,8 +15,10 @@ export const en = {
   holyrics: {
     open: "Holyrics return",
     close: "Close Holyrics return",
-    eyebrow: "Lyrics return",
-    title: "Holyrics",
+    enterMode: "Enter Lyrics mode",
+    exitMode: "Return to Pads mode",
+    eyebrow: "Holyrics",
+    title: "Lyrics",
     help: "Connect to the computer running Holyrics on the same network. The token only needs the GetCurrentPresentation permission.",
     host: "IP or host",
     hostPlaceholder: "192.168.1.10",
@@ -29,6 +31,7 @@ export const en = {
     reconnecting: "Reconnecting…",
     disconnect: "Disconnect",
     slideIndicator: "slide {current}/{total}",
+    nextSlidePreview: "Next slide",
     noPresentation: "No lyrics are being displayed.",
     connectionLost: "Connection lost. Trying to reconnect…",
     errors: {
@@ -54,6 +57,7 @@ export const en = {
     keepScreenAwake: "Keep screen awake",
     animateActivePad: "Animate active pad",
     swipeVariation: "Change variation by swipe",
+    showPadsInLyrics: "Show pads in Lyrics mode",
     pad: "Pad Settings",
     stopOnThemeChange: "Stop current note when changing pad",
     resetVariationOnLeave: "Reset previous note variation",

@@ -88,6 +88,7 @@ const padsRenderer = createPadsRenderer({
 
 const gestureController = createGestureController({
   getState: () => state,
+  isSwipeEnabled: currentState => currentState.swipeVariation || dom.body?.classList.contains("lyrics-mode"),
   onLongPress: noteId => togglePauseActiveNote(noteId),
   onSwipe: direction => changeActiveVariation(direction),
   onTap: noteId => toggleNote(noteId)
@@ -128,7 +129,8 @@ const menuController = createMenuController({
 
 const holyricsReturnController = createHolyricsReturnController({
   dom,
-  closeMenus: menuController.closeMenus
+  closeMenus: menuController.closeMenus,
+  getShowPadsInLyrics: () => state.showPadsInLyrics
 });
 
 function setStatus(message) {
@@ -274,6 +276,7 @@ function applyGlobalConfig(config = null) {
   state.keepScreenAwake = merged.keepScreenAwake;
   state.animateActivePad = merged.animateActivePad;
   state.swipeVariation = merged.swipeVariation;
+  state.showPadsInLyrics = merged.showPadsInLyrics;
 
   renderLocalizedUi(dom);
   renderGlobalSettingsUi(dom, state);
@@ -281,6 +284,7 @@ function applyGlobalConfig(config = null) {
   progressUi.updateVisibility();
   audioEngine.setVolume(state.volume);
   wakeLockController.updateWakeLock();
+  holyricsReturnController.refreshLayout();
   padsRenderer.requestRender();
 }
 
@@ -582,6 +586,7 @@ function bindEvents() {
     gestureController,
     importFolderFiles: files => padLoader.importFolderFiles(files),
     importZipFile: file => padLoader.importZipFile(file),
+    onLyricsPadsVisibilityChange: () => holyricsReturnController.refreshLayout(),
     onLanguageChange: changeLanguage,
     onSettingsClick: menuController.onSettingsClick,
     onThemeMenuClick: menuController.onThemeMenuClick,

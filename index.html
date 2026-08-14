@@ -43,7 +43,7 @@
         </svg>
       </button>
 
-      <button class="icon-button" id="holyricsButton" type="button" aria-label="Holyrics return" data-i18n-aria-label="holyrics.open" aria-controls="holyricsPanel" aria-expanded="false">
+      <button class="icon-button" id="holyricsButton" type="button" aria-label="Enter Lyrics mode" data-i18n-aria-label="holyrics.enterMode" aria-controls="holyricsPanel" aria-expanded="false" aria-pressed="false">
         <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M6 3h9l3 3v15H6z"></path>
           <path d="M14 3v4h4"></path>
@@ -141,6 +141,12 @@
             <div class="switch-row">
               <span data-i18n="settings.swipeVariation">Change variation by swipe</span>
               <button class="switch active" id="swipeVariation" type="button" aria-label="Change variation by swipe" data-i18n-aria-label="settings.swipeVariation">
+                <span class="switch-knob"></span>
+              </button>
+            </div>
+            <div class="switch-row">
+              <span data-i18n="settings.showPadsInLyrics">Show pads in Lyrics mode</span>
+              <button class="switch active" id="showPadsInLyrics" type="button" aria-label="Show pads in Lyrics mode" data-i18n-aria-label="settings.showPadsInLyrics">
                 <span class="switch-knob"></span>
               </button>
             </div>
@@ -254,15 +260,9 @@
       <aside class="holyrics-panel" id="holyricsPanel" aria-labelledby="holyricsPanelTitle" hidden>
         <div class="holyrics-panel-head">
           <div>
-            <div class="holyrics-eyebrow" data-i18n="holyrics.eyebrow">Retorno de letras</div>
-            <h2 id="holyricsPanelTitle" data-i18n="holyrics.title">Holyrics</h2>
+            <div class="holyrics-eyebrow" data-i18n="holyrics.eyebrow">Holyrics</div>
+            <h2 id="holyricsPanelTitle" data-i18n="holyrics.title">Lyrics</h2>
           </div>
-          <button class="holyrics-close" id="holyricsCloseButton" type="button" aria-label="Fechar retorno do Holyrics" data-i18n-aria-label="holyrics.close">
-            <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" aria-hidden="true">
-              <path d="m6 6 12 12"></path>
-              <path d="m18 6-12 12"></path>
-            </svg>
-          </button>
         </div>
 
         <form class="holyrics-setup" id="holyricsForm">
@@ -288,16 +288,25 @@
         </form>
 
         <div class="holyrics-return" id="holyricsReturn" hidden>
-          <div class="holyrics-status-row">
-            <span class="holyrics-connection-status" id="holyricsConnectionStatus" role="status" aria-live="polite"></span>
-            <button class="holyrics-disconnect" id="holyricsDisconnectButton" type="button" data-i18n="holyrics.disconnect">Desconectar</button>
+          <div class="holyrics-performance-meta">
+            <div class="holyrics-presentation-meta">
+              <strong id="holyricsPresentationName"></strong>
+              <span id="holyricsSlideIndicator"></span>
+            </div>
+            <div class="holyrics-status-row">
+              <span class="holyrics-connection-status" id="holyricsConnectionStatus" role="status" aria-live="polite"></span>
+              <button class="holyrics-disconnect" id="holyricsDisconnectButton" type="button" data-i18n="holyrics.disconnect">Disconnect</button>
+            </div>
           </div>
-          <div class="holyrics-presentation-meta">
-            <strong id="holyricsPresentationName"></strong>
-            <span id="holyricsSlideIndicator"></span>
+          <div class="holyrics-content">
+            <div class="holyrics-current-slide">
+              <div class="holyrics-lyrics" id="holyricsLyrics" aria-live="polite"></div>
+              <div class="holyrics-empty" id="holyricsEmpty" data-i18n="holyrics.noPresentation">No lyrics are being displayed.</div>
+            </div>
+            <div class="holyrics-next-preview" id="holyricsNextPreview" aria-label="Next slide" data-i18n-aria-label="holyrics.nextSlidePreview" hidden>
+              <div class="holyrics-next-line" id="holyricsNextLine"></div>
+            </div>
           </div>
-          <div class="holyrics-lyrics" id="holyricsLyrics" aria-live="polite"></div>
-          <div class="holyrics-empty" id="holyricsEmpty" data-i18n="holyrics.noPresentation">Nenhuma letra em exibição.</div>
         </div>
       </aside>
     </div>

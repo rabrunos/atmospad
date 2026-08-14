@@ -32,6 +32,7 @@ export function cacheDom(target = {}) {
     keepScreenAwake: document.getElementById("keepScreenAwake"),
     animateActivePad: document.getElementById("animateActivePad"),
     swipeVariation: document.getElementById("swipeVariation"),
+    showPadsInLyrics: document.getElementById("showPadsInLyrics"),
     volumeStrip: document.getElementById("volumeStrip"),
     volumeSlider: document.getElementById("volumeSlider"),
     progressStrip: document.getElementById("progressStrip"),
@@ -52,7 +53,6 @@ export function cacheDom(target = {}) {
     menuBackdrop: document.getElementById("menuBackdrop"),
     performanceArea: document.getElementById("performanceArea"),
     holyricsPanel: document.getElementById("holyricsPanel"),
-    holyricsCloseButton: document.getElementById("holyricsCloseButton"),
     holyricsForm: document.getElementById("holyricsForm"),
     holyricsHost: document.getElementById("holyricsHost"),
     holyricsPort: document.getElementById("holyricsPort"),
@@ -66,6 +66,8 @@ export function cacheDom(target = {}) {
     holyricsSlideIndicator: document.getElementById("holyricsSlideIndicator"),
     holyricsLyrics: document.getElementById("holyricsLyrics"),
     holyricsEmpty: document.getElementById("holyricsEmpty"),
+    holyricsNextPreview: document.getElementById("holyricsNextPreview"),
+    holyricsNextLine: document.getElementById("holyricsNextLine"),
     toast: document.getElementById("toast"),
     localizedElements: [
       ...document.querySelectorAll("[data-i18n], [data-i18n-aria-label], [data-i18n-placeholder], [data-i18n-title]")

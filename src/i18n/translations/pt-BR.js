@@ -15,8 +15,10 @@ export const ptBR = {
   holyrics: {
     open: "Retorno do Holyrics",
     close: "Fechar retorno do Holyrics",
-    eyebrow: "Retorno de letras",
-    title: "Holyrics",
+    enterMode: "Entrar no modo Letras",
+    exitMode: "Voltar ao modo Pads",
+    eyebrow: "Holyrics",
+    title: "Letras",
     help: "Conecte ao computador com Holyrics na mesma rede. O token precisa apenas da permissão GetCurrentPresentation.",
     host: "IP ou host",
     hostPlaceholder: "192.168.1.10",
@@ -29,6 +31,7 @@ export const ptBR = {
     reconnecting: "Reconectando…",
     disconnect: "Desconectar",
     slideIndicator: "slide {current}/{total}",
+    nextSlidePreview: "Próximo slide",
     noPresentation: "Nenhuma letra em exibição.",
     connectionLost: "Conexão perdida. Tentando reconectar…",
     errors: {
@@ -54,6 +57,7 @@ export const ptBR = {
     keepScreenAwake: "Manter tela acesa",
     animateActivePad: "Animar pad ativo",
     swipeVariation: "Trocar variação por swipe",
+    showPadsInLyrics: "Mostrar pads no modo Letras",
     pad: "Configurações do Pad",
     stopOnThemeChange: "Parar nota atual ao trocar pad",
     resetVariationOnLeave: "Resetar variação da nota anterior",

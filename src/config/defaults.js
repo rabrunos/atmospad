@@ -15,7 +15,8 @@ export const DEFAULT_GLOBAL_CONFIG = {
   showProgressControl: false,
   keepScreenAwake: true,
   animateActivePad: false,
-  swipeVariation: true
+  swipeVariation: true,
+  showPadsInLyrics: true
 };
 
 export const DEFAULT_PAD_CONFIG = {

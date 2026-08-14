@@ -79,7 +79,7 @@ async function sha256(value) {
 
 function normalizePresentation(data) {
   if (!data || typeof data !== "object") {
-    return { empty: true, name: "", slideNumber: 0, totalSlides: 0, text: "" };
+    return { empty: true, name: "", slideNumber: 0, totalSlides: 0, text: "", nextLine: "" };
   }
 
   const name = typeof data.name === "string" ? data.name.trim() : "";
@@ -88,20 +88,26 @@ function normalizePresentation(data) {
   const slideType = String(data.slide_type || "").toLowerCase();
 
   if (HIDDEN_SLIDE_TYPES.has(slideType)) {
-    return { empty: true, name, slideNumber, totalSlides, text: "" };
+    return { empty: true, name, slideNumber, totalSlides, text: "", nextLine: "" };
   }
 
   const slides = Array.isArray(data.slides) ? data.slides : [];
-  const slide = slides.find(item => Number(item?.number) === slideNumber);
+  const slideIndex = slides.findIndex(item => Number(item?.number) === slideNumber);
+  const slide = slideIndex >= 0 ? slides[slideIndex] : null;
+  const nextSlide = slideIndex >= 0 ? slides[slideIndex + 1] : null;
   const rawText = typeof slide?.text === "string" ? slide.text : "";
   const text = rawText.trim() ? rawText : "";
+  const nextLine = typeof nextSlide?.text === "string"
+    ? nextSlide.text.split(/\r?\n/).map(line => line.trim()).find(Boolean) || ""
+    : "";
 
   return {
     empty: !text,
     name,
     slideNumber,
     totalSlides,
-    text
+    text,
+    nextLine: text ? nextLine : ""
   };
 }
 
@@ -111,7 +117,8 @@ function presentationFingerprint(presentation) {
     presentation.name,
     presentation.slideNumber,
     presentation.totalSlides,
-    presentation.text
+    presentation.text,
+    presentation.nextLine
   ]);
 }
 

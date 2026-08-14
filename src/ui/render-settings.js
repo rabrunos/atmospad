@@ -30,6 +30,7 @@ export function renderGlobalSettingsUi(dom, state) {
   updateSwitch(dom.keepScreenAwake, state.keepScreenAwake);
   updateSwitch(dom.animateActivePad, state.animateActivePad);
   updateSwitch(dom.swipeVariation, state.swipeVariation);
+  updateSwitch(dom.showPadsInLyrics, state.showPadsInLyrics);
   updateVolumeUi(dom, state);
   updateAnimateActivePad(dom, state);
   updateWakeButton(dom, state);

@@ -12,7 +12,8 @@ export function getGlobalConfig(state) {
     showProgressControl: state.showProgressControl,
     keepScreenAwake: state.keepScreenAwake,
     animateActivePad: state.animateActivePad,
-    swipeVariation: state.swipeVariation
+    swipeVariation: state.swipeVariation,
+    showPadsInLyrics: state.showPadsInLyrics
   };
 }
 
@@ -36,7 +37,8 @@ export function normalizeGlobalConfig(config = DEFAULT_GLOBAL_CONFIG) {
     showProgressControl: Boolean(merged.showProgressControl),
     keepScreenAwake: Boolean(merged.keepScreenAwake),
     animateActivePad: Boolean(merged.animateActivePad),
-    swipeVariation: Boolean(merged.swipeVariation)
+    swipeVariation: Boolean(merged.swipeVariation),
+    showPadsInLyrics: Boolean(merged.showPadsInLyrics)
   };
 }
 

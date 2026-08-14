@@ -10,6 +10,7 @@ export function bindAppEvents(options) {
     gestureController,
     importFolderFiles,
     importZipFile,
+    onLyricsPadsVisibilityChange,
     onLanguageChange,
     onSettingsClick,
     onThemeMenuClick,
@@ -162,6 +163,13 @@ export function bindAppEvents(options) {
   dom.swipeVariation.addEventListener("click", () => {
     state.swipeVariation = !state.swipeVariation;
     updateSwitch(dom.swipeVariation, state.swipeVariation);
+    scheduleGlobalSave();
+  });
+
+  dom.showPadsInLyrics.addEventListener("click", () => {
+    state.showPadsInLyrics = !state.showPadsInLyrics;
+    updateSwitch(dom.showPadsInLyrics, state.showPadsInLyrics);
+    onLyricsPadsVisibilityChange();
     scheduleGlobalSave();
   });
 

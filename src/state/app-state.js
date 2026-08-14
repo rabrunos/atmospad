@@ -15,6 +15,7 @@ export const state = {
   keepScreenAwake: DEFAULT_GLOBAL_CONFIG.keepScreenAwake,
   animateActivePad: DEFAULT_GLOBAL_CONFIG.animateActivePad,
   swipeVariation: DEFAULT_GLOBAL_CONFIG.swipeVariation,
+  showPadsInLyrics: DEFAULT_GLOBAL_CONFIG.showPadsInLyrics,
   selectedNoteId: null,
   playingNoteId: null,
   variationByNote: Object.fromEntries(notes.map(note => [note.id, 0])),

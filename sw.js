@@ -1,5 +1,6 @@
 "use strict";
 
+// Refresh the existing 0.7.6 cache in place for the Lyrics performance-mode assets.
 const CACHE_NAME = "atmospad-static-v0.7.6";
 
 const STATIC_ASSETS = [

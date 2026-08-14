@@ -36,19 +36,28 @@ function saveConnection(connection) {
   }
 }
 
-export function createHolyricsReturnController({ dom, closeMenus }) {
+export function createHolyricsReturnController({ dom, closeMenus, getShowPadsInLyrics }) {
   const client = createHolyricsClient();
   let mode = "setup";
+  let lyricsMode = false;
   let setupMessageKey = "";
   let connectionState = "idle";
   let presentation = null;
   let initialized = false;
 
-  function setPanelOpen(open) {
-    dom.holyricsPanel.hidden = !open;
-    dom.performanceArea.classList.toggle("holyrics-open", open);
-    dom.holyricsButton.classList.toggle("active", open);
-    dom.holyricsButton.setAttribute("aria-expanded", String(open));
+  function refreshLayout() {
+    dom.body?.classList.toggle("lyrics-pads-hidden", lyricsMode && !getShowPadsInLyrics());
+  }
+
+  function setLyricsMode(enabled) {
+    lyricsMode = Boolean(enabled);
+    dom.holyricsPanel.hidden = !lyricsMode;
+    dom.body.classList.toggle("lyrics-mode", lyricsMode);
+    dom.holyricsButton.classList.toggle("active", lyricsMode);
+    dom.holyricsButton.setAttribute("aria-expanded", String(lyricsMode));
+    dom.holyricsButton.setAttribute("aria-pressed", String(lyricsMode));
+    dom.holyricsButton.setAttribute("aria-label", t(lyricsMode ? "holyrics.exitMode" : "holyrics.enterMode"));
+    refreshLayout();
   }
 
   function renderMode() {
@@ -73,6 +82,7 @@ export function createHolyricsReturnController({ dom, closeMenus }) {
   function renderPresentation() {
     const connectionLost = connectionState === "reconnecting";
     const hasText = !connectionLost && presentation && !presentation.empty;
+    const hasNextLine = hasText && Boolean(presentation.nextLine);
 
     dom.holyricsPresentationName.textContent = connectionLost ? "" : presentation?.name || "";
     dom.holyricsSlideIndicator.textContent = !connectionLost && presentation?.slideNumber
@@ -85,9 +95,12 @@ export function createHolyricsReturnController({ dom, closeMenus }) {
     dom.holyricsLyrics.hidden = !hasText;
     dom.holyricsEmpty.hidden = hasText;
     dom.holyricsEmpty.textContent = t(connectionLost ? "holyrics.connectionLost" : "holyrics.noPresentation");
+    dom.holyricsNextLine.textContent = hasNextLine ? presentation.nextLine : "";
+    dom.holyricsNextPreview.hidden = !hasNextLine;
   }
 
   function render() {
+    setLyricsMode(lyricsMode);
     renderMode();
     renderSetupMessage();
     renderConnectionState();
@@ -154,9 +167,8 @@ export function createHolyricsReturnController({ dom, closeMenus }) {
     dom.holyricsButton.addEventListener("click", event => {
       event.stopPropagation();
       closeMenus();
-      setPanelOpen(dom.holyricsPanel.hidden);
+      setLyricsMode(!lyricsMode);
     });
-    dom.holyricsCloseButton.addEventListener("click", () => setPanelOpen(false));
     dom.holyricsForm.addEventListener("submit", event => {
       event.preventDefault();
       connect();
@@ -173,5 +185,5 @@ export function createHolyricsReturnController({ dom, closeMenus }) {
     client.disconnect();
   }
 
-  return { destroy, init, refreshLocalizedUi };
+  return { destroy, init, refreshLayout, refreshLocalizedUi };
 }
