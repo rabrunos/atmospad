@@ -12,6 +12,24 @@ import { t } from "../i18n/index.js";
 
 const MIN_FONT_STEP = -3;
 const MAX_FONT_STEP = 4;
+const MIN_FITTED_FONT_PX = 10;
+const FIT_TOLERANCE_PX = 1;
+
+export function findLargestFittingLyricsFont(preferredSize, fits, minimumSize = MIN_FITTED_FONT_PX) {
+  if (fits(preferredSize)) return preferredSize;
+
+  const floorSize = Math.min(preferredSize, minimumSize);
+  if (!fits(floorSize)) return floorSize;
+
+  let smallestFit = floorSize;
+  let largestOverflow = preferredSize;
+  for (let index = 0; index < 9; index += 1) {
+    const candidate = (smallestFit + largestOverflow) / 2;
+    if (fits(candidate)) smallestFit = candidate;
+    else largestOverflow = candidate;
+  }
+  return Math.floor(smallestFit * 100) / 100;
+}
 
 const ERROR_KEYS = {
   "invalid-address": "holyrics.errors.invalidAddress",
@@ -61,10 +79,38 @@ export function createHolyricsReturnController({
   let qrSupportResolved = false;
   let qrSupportReason = "";
   let connectAttempt = 0;
+  let fitFrame = 0;
+  let resizeObserver = null;
 
   function setSetupMessage(key = "", isError = false) {
     setupMessageKey = key;
     setupMessageIsError = Boolean(key && isError);
+  }
+
+  function lyricsFitAt(fontSize) {
+    dom.holyricsLyrics.style.fontSize = `${fontSize}px`;
+    return dom.holyricsLyrics.scrollHeight <= dom.holyricsCurrentSlide.clientHeight + FIT_TOLERANCE_PX
+      && dom.holyricsLyrics.scrollWidth <= dom.holyricsCurrentSlide.clientWidth + FIT_TOLERANCE_PX;
+  }
+
+  function fitLyricsToViewport() {
+    fitFrame = 0;
+    dom.holyricsLyrics.style.removeProperty("font-size");
+    if (!lyricsMode || mode !== "connected" || dom.holyricsLyrics.hidden) return;
+
+    const availableHeight = dom.holyricsCurrentSlide.clientHeight;
+    const availableWidth = dom.holyricsCurrentSlide.clientWidth;
+    if (availableHeight <= 0 || availableWidth <= 0) return;
+
+    const preferredSize = Number.parseFloat(getComputedStyle(dom.holyricsLyrics).fontSize);
+    if (!Number.isFinite(preferredSize) || preferredSize <= 0) return;
+    const fittedSize = findLargestFittingLyricsFont(preferredSize, lyricsFitAt);
+    dom.holyricsLyrics.style.fontSize = `${fittedSize}px`;
+  }
+
+  function scheduleLyricsFit() {
+    if (fitFrame) return;
+    fitFrame = requestAnimationFrame(fitLyricsToViewport);
   }
 
   function refreshLayout() {
@@ -74,6 +120,7 @@ export function createHolyricsReturnController({
     dom.body?.style.setProperty("--lyrics-next-font-adjust", `${step * 0.09}rem`);
     if (dom.holyricsFontDecrease) dom.holyricsFontDecrease.disabled = step <= MIN_FONT_STEP;
     if (dom.holyricsFontIncrease) dom.holyricsFontIncrease.disabled = step >= MAX_FONT_STEP;
+    scheduleLyricsFit();
   }
 
   function renderMode() {
@@ -133,6 +180,7 @@ export function createHolyricsReturnController({
     dom.holyricsEmpty.textContent = t(connectionLost ? "holyrics.connectionLost" : "holyrics.noPresentation");
     dom.holyricsNextLine.textContent = hasNextLine ? presentation.nextLine : "";
     dom.holyricsNextPreview.hidden = !hasNextLine;
+    scheduleLyricsFit();
   }
 
   function render() {
@@ -355,6 +403,12 @@ export function createHolyricsReturnController({
       dom.holyricsPort.value = String(savedConnection.port);
     }
     scanner = createScanner({ videoElement: dom.holyricsQrVideo });
+    if (typeof ResizeObserver === "function") {
+      resizeObserver = new ResizeObserver(scheduleLyricsFit);
+      resizeObserver.observe(dom.holyricsCurrentSlide);
+    }
+    window.addEventListener("resize", scheduleLyricsFit);
+    window.addEventListener("orientationchange", scheduleLyricsFit);
     render();
     resolveQrSupport();
     dom.holyricsButton.addEventListener("click", event => {
@@ -382,6 +436,12 @@ export function createHolyricsReturnController({
 
   function destroy() {
     connectAttempt += 1;
+    if (fitFrame) cancelAnimationFrame(fitFrame);
+    fitFrame = 0;
+    resizeObserver?.disconnect();
+    resizeObserver = null;
+    window.removeEventListener("resize", scheduleLyricsFit);
+    window.removeEventListener("orientationchange", scheduleLyricsFit);
     scanner?.destroy();
     client.disconnect();
   }

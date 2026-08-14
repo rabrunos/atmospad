@@ -76,6 +76,7 @@ export function cacheDom(target = {}) {
     holyricsFontIncrease: document.getElementById("holyricsFontIncrease"),
     holyricsPresentationName: document.getElementById("holyricsPresentationName"),
     holyricsSlideIndicator: document.getElementById("holyricsSlideIndicator"),
+    holyricsCurrentSlide: document.getElementById("holyricsCurrentSlide"),
     holyricsLyrics: document.getElementById("holyricsLyrics"),
     holyricsEmpty: document.getElementById("holyricsEmpty"),
     holyricsNextPreview: document.getElementById("holyricsNextPreview"),

@@ -1,6 +1,6 @@
 "use strict";
 
-// Keep the existing release cache name; refresh its Holyrics QR assets on install.
+// Keep the existing release cache name; refresh the Lyrics viewport-fit assets on install.
 const CACHE_NAME = "atmospad-static-v0.7.6";
 
 const STATIC_ASSETS = [

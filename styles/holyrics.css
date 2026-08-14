@@ -220,7 +220,7 @@
 
     .holyrics-performance-meta {
       min-width: 0;
-      min-height: 42px;
+      min-height: 38px;
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -290,8 +290,8 @@
 
     .holyrics-font-action,
     .holyrics-change-connection {
-      min-width: 42px;
-      min-height: 42px;
+      min-width: 38px;
+      min-height: 38px;
       border: 1px solid transparent;
       border-radius: 12px;
       background: transparent;
@@ -329,9 +329,7 @@
       min-height: 0;
       display: grid;
       place-items: center;
-      overflow: auto;
-      overscroll-behavior: contain;
-      scrollbar-width: thin;
+      overflow: hidden;
     }
 
     .holyrics-lyrics,
@@ -359,11 +357,11 @@
     .holyrics-next-preview {
       min-width: 0;
       border-top: 1px solid rgba(255,255,255,.12);
-      padding: clamp(6px, 1.1vw, 10px) clamp(4px, 3vw, 28px) 1px;
+      padding: 4px clamp(4px, 3vw, 28px) 1px;
       color: rgba(255,255,255,.5);
       font-size: clamp(.82rem, calc(2.35vw + var(--lyrics-next-font-adjust, 0rem)), calc(1.45rem + var(--lyrics-next-font-adjust, 0rem)));
       font-weight: 680;
-      line-height: 1.2;
+      line-height: 1.1;
       overflow: hidden;
       text-align: center;
       text-overflow: ellipsis;
@@ -380,7 +378,7 @@
 
     body.lyrics-mode .performance-area {
       grid-template-rows: minmax(0, 1fr) auto;
-      gap: clamp(5px, 1vw, 8px);
+      gap: 3px;
       overflow: hidden;
     }
 
@@ -407,14 +405,15 @@
 
     body.lyrics-mode .pad-grid {
       grid-row: 2;
-      width: min(100%, 680px);
-      height: auto;
+      width: 100%;
+      max-width: none;
+      height: 34px;
       min-height: 0;
-      margin-inline: auto;
-      grid-template-columns: repeat(6, minmax(0, 1fr));
-      grid-template-rows: repeat(2, 44px);
-      gap: 6px;
-      overflow: visible;
+      margin: 0;
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      grid-template-rows: 34px;
+      gap: clamp(1px, .45vw, 4px);
+      overflow: hidden;
     }
 
     body.lyrics-mode.lyrics-pads-hidden .performance-area {
@@ -427,11 +426,13 @@
 
     body.lyrics-mode .note {
       --grow: 0px;
-      min-height: 42px;
+      min-width: 0;
+      min-height: 34px;
+      height: 34px;
       aspect-ratio: auto;
       margin: 0;
-      border-radius: clamp(9px, 1.5vw, 13px);
-      padding: 4px;
+      border-radius: clamp(4px, 1vw, 8px);
+      padding: 1px;
       display: grid;
       grid-template-rows: 1fr;
       place-items: center;
@@ -462,22 +463,22 @@
     body.lyrics-mode .note.selected .note-label {
       align-self: center;
       justify-self: center;
-      padding: 7px 0 0;
-      font-size: clamp(.88rem, 3.2vw, 1.28rem);
+      padding: 6px 0 0;
+      font-size: clamp(.56rem, 2.4vw, .9rem);
       line-height: 1;
     }
 
     body.lyrics-mode .variation-number {
-      top: 4px;
-      right: 5px;
+      top: 2px;
+      right: 2px;
       width: auto;
       height: auto;
-      min-width: 15px;
+      min-width: 9px;
       border: 0;
       border-radius: 0;
       background: transparent;
       color: rgba(255,255,255,.68);
-      font-size: clamp(.58rem, 1.7vw, .7rem);
+      font-size: clamp(.42rem, 1.45vw, .58rem);
       line-height: 1;
     }
 
@@ -492,15 +493,6 @@
         padding: 7px 10px;
       }
 
-      body.lyrics-mode .pad-grid {
-        grid-template-rows: repeat(2, 38px);
-        gap: 5px 7px;
-      }
-
-      body.lyrics-mode .note {
-        min-height: 38px;
-      }
-
       body.lyrics-mode .holyrics-lyrics {
         padding-block: 2px;
         font-size: clamp(1.2rem, calc(4.5vh + var(--lyrics-font-adjust, 0rem)), calc(3.5rem + var(--lyrics-font-adjust, 0rem)));
@@ -508,26 +500,13 @@
       }
 
       body.lyrics-mode .holyrics-next-preview {
-        padding-top: 5px;
+        padding-top: 3px;
         font-size: clamp(.78rem, calc(2.25vh + var(--lyrics-next-font-adjust, 0rem)), calc(1.2rem + var(--lyrics-next-font-adjust, 0rem)));
       }
 
       .holyrics-camera-frame {
         width: min(52vw, 420px);
         max-height: 44dvh;
-      }
-    }
-
-    @media (orientation: landscape) and (min-width: 840px) {
-      body.lyrics-mode .pad-grid {
-        width: min(100%, 1160px);
-        grid-template-columns: repeat(12, minmax(0, 1fr));
-        grid-template-rows: 42px;
-        gap: clamp(5px, .65vw, 8px);
-      }
-
-      body.lyrics-mode .note {
-        min-height: 42px;
       }
     }
 
@@ -554,7 +533,7 @@
       }
 
       .holyrics-performance-meta {
-        min-height: 40px;
+        min-height: 38px;
       }
 
       .holyrics-presentation-meta {
@@ -568,11 +547,11 @@
       }
 
       body.lyrics-mode .pad-grid {
-        gap: 5px;
+        gap: 1px;
       }
 
       body.lyrics-mode .note-label,
       body.lyrics-mode .note.selected .note-label {
-        font-size: .9rem;
+        font-size: .56rem;
       }
     }
