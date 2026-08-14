@@ -1,6 +1,6 @@
 "use strict";
 
-// Refresh the existing 0.7.6 cache in place for the Holyrics QR-pairing assets.
+// Keep the existing release cache name; refresh its Holyrics QR assets on install.
 const CACHE_NAME = "atmospad-static-v0.7.6";
 
 const STATIC_ASSETS = [
@@ -30,8 +30,8 @@ const STATIC_ASSETS = [
   "./src/i18n/index.js",
   "./src/i18n/translations/en.js",
   "./src/i18n/translations/pt-BR.js",
+  "./src/holyrics/holyrics-api-qr.js",
   "./src/holyrics/holyrics-client.js",
-  "./src/holyrics/holyrics-qr-credential.js",
   "./src/input/events.js",
   "./src/input/gestures.js",
   "./src/pads/pad-backup.js",
@@ -59,6 +59,8 @@ const STATIC_ASSETS = [
   "./assets/icons/icon.svg",
   "./assets/data/app-info.json",
   "./assets/data/cloud-config.json",
+  "./vendor/jsQR.js",
+  "./vendor/jsQR.LICENSE.txt",
 ];
 
 self.addEventListener("install", event => {

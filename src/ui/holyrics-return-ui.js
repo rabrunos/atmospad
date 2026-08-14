@@ -1,16 +1,17 @@
 import { createHolyricsQrScanner } from "../browser/holyrics-qr-scanner.js";
-import { createHolyricsClient } from "../holyrics/holyrics-client.js";
 import {
-  decryptHolyricsToken,
-  encryptHolyricsToken,
-  forgetHolyricsQrCredential,
-  loadHolyricsQrCredential,
-  parseHolyricsQrPayload,
-  saveHolyricsQrCredential
-} from "../holyrics/holyrics-qr-credential.js";
+  forgetHolyricsConnection,
+  loadHolyricsConnection,
+  orderHolyricsHosts,
+  parseHolyricsApiQr,
+  removeObsoleteHolyricsCredentials,
+  saveHolyricsConnection
+} from "../holyrics/holyrics-api-qr.js";
+import { createHolyricsClient } from "../holyrics/holyrics-client.js";
 import { t } from "../i18n/index.js";
 
-const CONNECTION_STORAGE_KEY = "atmospad.holyrics.connection";
+const MIN_FONT_STEP = -3;
+const MAX_FONT_STEP = 4;
 
 const ERROR_KEYS = {
   "invalid-address": "holyrics.errors.invalidAddress",
@@ -23,70 +24,43 @@ const ERROR_KEYS = {
   http: "holyrics.errors.network",
   "invalid-response": "holyrics.errors.invalidResponse",
   api: "holyrics.errors.api",
-  "invalid-holyrics-qr": "holyrics.errors.invalidHolyricsQr",
-  "qr-mismatch": "holyrics.errors.qrMismatch",
+  "invalid-api-qr": "holyrics.errors.invalidApiQr",
+  "mobile-app-qr": "holyrics.errors.mobileAppQr",
+  "api-server-disabled": "holyrics.errors.apiServerDisabled",
   "qr-unsupported": "holyrics.errors.qrUnsupported",
   "insecure-context": "holyrics.errors.insecureContext",
   "camera-denied": "holyrics.errors.cameraDenied",
   "camera-unavailable": "holyrics.errors.cameraUnavailable",
   "camera-error": "holyrics.errors.cameraError",
-  "credential-storage": "holyrics.errors.credentialStorage",
-  "invalid-credential": "holyrics.errors.invalidCredential",
+  "connection-storage": "holyrics.errors.connectionStorage",
   "scanner-active": "holyrics.errors.cameraError"
 };
-
-const DEFAULT_QR_CREDENTIAL = {
-  decrypt: decryptHolyricsToken,
-  encrypt: encryptHolyricsToken,
-  forget: forgetHolyricsQrCredential,
-  load: loadHolyricsQrCredential,
-  parse: parseHolyricsQrPayload,
-  save: saveHolyricsQrCredential
-};
-
-function loadConnection() {
-  try {
-    const saved = JSON.parse(localStorage.getItem(CONNECTION_STORAGE_KEY) || "null");
-    return {
-      host: typeof saved?.host === "string" ? saved.host : "",
-      port: Number(saved?.port) || 8091
-    };
-  } catch {
-    return { host: "", port: 8091 };
-  }
-}
-
-function saveConnection(connection) {
-  try {
-    localStorage.setItem(CONNECTION_STORAGE_KEY, JSON.stringify(connection));
-  } catch {
-    // Non-secret connection details are optional; private browsing may reject storage.
-  }
-}
 
 export function createHolyricsReturnController({
   dom,
   closeMenus,
   getShowPadsInLyrics,
+  getLyricsFontStep,
+  onLyricsFontStepChange,
+  requestPersistentStorage = () => {},
   createClient = createHolyricsClient,
-  createScanner = createHolyricsQrScanner,
-  qrCredential = DEFAULT_QR_CREDENTIAL
+  createScanner = createHolyricsQrScanner
 }) {
   const client = createClient();
   let scanner = null;
   let mode = "setup";
+  let setupView = "qr";
   let lyricsMode = false;
   let setupMessageKey = "";
   let setupMessageIsError = false;
-  let connectionMessageKey = "";
   let connectionState = "idle";
   let presentation = null;
+  let savedConnection = null;
   let initialized = false;
-  let manualTokenMode = true;
-  let qrRecord = null;
   let qrSupported = false;
   let qrSupportResolved = false;
   let qrSupportReason = "";
+  let connectAttempt = 0;
 
   function setSetupMessage(key = "", isError = false) {
     setupMessageKey = key;
@@ -95,55 +69,34 @@ export function createHolyricsReturnController({
 
   function refreshLayout() {
     dom.body?.classList.toggle("lyrics-pads-hidden", lyricsMode && !getShowPadsInLyrics());
-  }
-
-  function setLyricsMode(enabled) {
-    lyricsMode = Boolean(enabled);
-    if (!lyricsMode && mode === "scanning") scanner?.cancel();
-    dom.holyricsPanel.hidden = !lyricsMode;
-    dom.body.classList.toggle("lyrics-mode", lyricsMode);
-    dom.holyricsButton.classList.toggle("active", lyricsMode);
-    dom.holyricsButton.setAttribute("aria-expanded", String(lyricsMode));
-    dom.holyricsButton.setAttribute("aria-pressed", String(lyricsMode));
-    dom.holyricsButton.setAttribute("aria-label", t(lyricsMode ? "holyrics.exitMode" : "holyrics.enterMode"));
-    refreshLayout();
+    const step = Math.max(MIN_FONT_STEP, Math.min(MAX_FONT_STEP, Number(getLyricsFontStep?.()) || 0));
+    dom.body?.style.setProperty("--lyrics-font-adjust", `${step * 0.16}rem`);
+    dom.body?.style.setProperty("--lyrics-next-font-adjust", `${step * 0.09}rem`);
+    if (dom.holyricsFontDecrease) dom.holyricsFontDecrease.disabled = step <= MIN_FONT_STEP;
+    if (dom.holyricsFontIncrease) dom.holyricsFontIncrease.disabled = step >= MAX_FONT_STEP;
   }
 
   function renderMode() {
     const connected = mode === "connected";
-    const connecting = mode === "connecting";
     const scanning = mode === "scanning";
-    const manual = manualTokenMode || !qrRecord;
-
+    const connecting = mode === "connecting";
+    const manual = setupView === "manual";
+    dom.body.classList.toggle("holyrics-connected", connected && lyricsMode);
     dom.holyricsForm.hidden = connected;
     dom.holyricsReturn.hidden = !connected;
-    dom.holyricsConnectionFields.hidden = scanning;
-    dom.holyricsFormActions.hidden = scanning;
+    dom.holyricsQrSetup.hidden = connected || manual;
+    dom.holyricsConnectionFields.hidden = connected || !manual;
+    dom.holyricsFormActions.hidden = connected || !manual;
     dom.holyricsScanner.hidden = !scanning;
-    dom.holyricsTokenField.hidden = !manual;
-    dom.holyricsToken.required = manual;
-
-    dom.holyricsQrButton.hidden = !qrSupported;
-    dom.holyricsQrButton.disabled = connecting;
-    dom.holyricsQrButton.textContent = t(connecting
-      ? "holyrics.connecting"
-      : qrRecord && !manual
-        ? "holyrics.connectWithQr"
-        : "holyrics.pairQrAndConnect");
-
-    dom.holyricsConnectButton.hidden = !manual;
+    dom.holyricsOpenCameraButton.hidden = scanning;
+    dom.holyricsOpenCameraButton.disabled = connecting || !qrSupported;
+    dom.holyricsManualModeButton.disabled = connecting;
     dom.holyricsConnectButton.disabled = connecting;
-    dom.holyricsConnectButton.textContent = t(connecting
-      ? "holyrics.connecting"
-      : "holyrics.connectWithTokenOnly");
-    dom.holyricsUseManualButton.hidden = manual || !qrRecord;
-    dom.holyricsForgetQrButton.hidden = !qrRecord;
-
-    const showSupportMessage = qrSupportResolved && !qrSupported && !scanning;
-    dom.holyricsQrSupport.hidden = !showSupportMessage;
-    dom.holyricsQrSupport.textContent = showSupportMessage
-      ? t(ERROR_KEYS[qrSupportReason] || "holyrics.errors.qrUnsupported")
-      : "";
+    dom.holyricsConnectButton.textContent = t(connecting ? "holyrics.connecting" : "holyrics.connect");
+    dom.holyricsQrSupport.hidden = !(qrSupportResolved && !qrSupported && !manual);
+    dom.holyricsQrSupport.textContent = dom.holyricsQrSupport.hidden
+      ? ""
+      : t(ERROR_KEYS[qrSupportReason] || "holyrics.errors.qrUnsupported");
   }
 
   function renderSetupMessage() {
@@ -153,18 +106,20 @@ export function createHolyricsReturnController({
 
   function renderConnectionState() {
     const reconnecting = connectionState === "reconnecting";
-    const key = reconnecting
-      ? "holyrics.reconnecting"
-      : connectionMessageKey || "holyrics.connected";
-    dom.holyricsConnectionStatus.textContent = t(key);
+    const storageWarning = connectionState === "storage-warning";
+    dom.holyricsConnectionStatus.textContent = t(storageWarning
+      ? "holyrics.errors.connectionStorage"
+      : reconnecting
+        ? "holyrics.reconnecting"
+        : "holyrics.connected");
     dom.holyricsConnectionStatus.classList.toggle("reconnecting", reconnecting);
+    dom.holyricsConnectionStatus.classList.toggle("storage-warning", storageWarning);
   }
 
   function renderPresentation() {
     const connectionLost = connectionState === "reconnecting";
     const hasText = !connectionLost && presentation && !presentation.empty;
     const hasNextLine = hasText && Boolean(presentation.nextLine);
-
     dom.holyricsPresentationName.textContent = connectionLost ? "" : presentation?.name || "";
     dom.holyricsSlideIndicator.textContent = !connectionLost && presentation?.slideNumber
       ? t("holyrics.slideIndicator", {
@@ -181,35 +136,23 @@ export function createHolyricsReturnController({
   }
 
   function render() {
-    setLyricsMode(lyricsMode);
+    dom.holyricsPanel.hidden = !lyricsMode;
+    dom.body.classList.toggle("lyrics-mode", lyricsMode);
+    dom.holyricsButton.classList.toggle("active", lyricsMode);
+    dom.holyricsButton.setAttribute("aria-expanded", String(lyricsMode));
+    dom.holyricsButton.setAttribute("aria-pressed", String(lyricsMode));
+    dom.holyricsButton.setAttribute("aria-label", t(lyricsMode ? "holyrics.exitMode" : "holyrics.enterMode"));
     renderMode();
     renderSetupMessage();
     renderConnectionState();
     renderPresentation();
+    refreshLayout();
   }
 
-  function disconnect() {
-    scanner?.cancel();
-    client.disconnect();
-    mode = "setup";
-    connectionState = "idle";
-    connectionMessageKey = "";
-    presentation = null;
-    manualTokenMode = !qrRecord;
-    dom.holyricsToken.value = "";
-    setSetupMessage();
-    render();
-  }
-
-  async function connectClient(token) {
-    const connection = await client.connect({
-      host: dom.holyricsHost.value,
-      port: dom.holyricsPort.value,
-      token
-    }, {
+  function handlers() {
+    return {
       onConnectionChange(nextState) {
         connectionState = nextState;
-        if (nextState === "reconnecting") connectionMessageKey = "";
         renderConnectionState();
         renderPresentation();
       },
@@ -217,144 +160,176 @@ export function createHolyricsReturnController({
         presentation = nextPresentation;
         renderPresentation();
       }
-    });
-
-    saveConnection(connection);
-    dom.holyricsHost.value = connection.host;
-    dom.holyricsPort.value = String(connection.port);
-    return connection;
+    };
   }
 
-  function failConnection(error, { offerRepair = false } = {}) {
+  async function connectCandidates(config, { persist = true } = {}) {
+    const attempt = ++connectAttempt;
+    let lastError = null;
+    const hosts = orderHolyricsHosts(config.hosts, config.lastSuccessfulHost);
+    for (const host of hosts) {
+      if (attempt !== connectAttempt) return null;
+      try {
+        const connection = await client.connect({
+          host,
+          port: config.port,
+          token: config.token
+        }, handlers());
+        if (attempt !== connectAttempt) {
+          client.disconnect();
+          return null;
+        }
+        const record = {
+          version: 1,
+          hosts,
+          lastSuccessfulHost: connection.host,
+          port: connection.port,
+          token: config.token
+        };
+        let storageWarning = false;
+        if (persist) {
+          try {
+            savedConnection = saveHolyricsConnection(record);
+            Promise.resolve(requestPersistentStorage()).catch(() => {});
+          } catch {
+            storageWarning = true;
+          }
+        }
+        dom.holyricsHost.value = connection.host;
+        dom.holyricsPort.value = String(connection.port);
+        dom.holyricsToken.value = "";
+        mode = "connected";
+        connectionState = storageWarning ? "storage-warning" : "connected";
+        setSetupMessage();
+        render();
+        return record;
+      } catch (error) {
+        lastError = error;
+      }
+    }
+    throw lastError || new Error("network");
+  }
+
+  function showSetupError(error, fallbackKey = "") {
     client.disconnect();
     mode = "setup";
     connectionState = "idle";
-    connectionMessageKey = "";
     presentation = null;
-    if (offerRepair) manualTokenMode = true;
-    setSetupMessage(ERROR_KEYS[error?.kind] || "holyrics.errors.network", true);
+    setupView = "qr";
+    setSetupMessage(fallbackKey || ERROR_KEYS[error?.kind] || "holyrics.errors.network", true);
     render();
   }
 
-  async function connectWithManualToken() {
-    if (mode !== "setup" || !manualTokenMode && qrRecord) return;
-    let token = dom.holyricsToken.value;
+  async function autoConnect() {
+    if (!savedConnection || mode !== "setup") return;
     mode = "connecting";
-    setSetupMessage();
+    setupView = "qr";
+    setSetupMessage("holyrics.autoConnecting");
     render();
-
     try {
-      await connectClient(token);
-      dom.holyricsToken.value = "";
-      token = "";
-      mode = "connected";
-      connectionState = "connected";
-      connectionMessageKey = "";
-      render();
+      await connectCandidates(savedConnection);
     } catch (error) {
-      failConnection(error);
+      showSetupError(error, "holyrics.errors.savedConnectionFailed");
     }
   }
 
-  async function readQrSecurity() {
+  async function startQrScan() {
+    if (mode !== "setup" || !qrSupported) return;
     mode = "scanning";
     setSetupMessage();
     render();
-    const rawValue = await scanner.scan();
-    return qrCredential.parse(rawValue);
-  }
-
-  async function pairQrAndConnect() {
-    let token = dom.holyricsToken.value;
-    let security = "";
-    if (!token) {
-      setSetupMessage("holyrics.errors.missingToken", true);
-      render();
-      return;
-    }
-
     try {
-      security = await readQrSecurity();
+      const rawValue = await scanner.scan();
+      const qrConnection = parseHolyricsApiQr(rawValue);
       mode = "connecting";
+      setSetupMessage("holyrics.connectingQrAddresses");
       render();
-      await connectClient(token);
-      const record = await qrCredential.encrypt(token, security);
-      qrCredential.save(record);
-      qrRecord = record;
-      manualTokenMode = false;
-      dom.holyricsToken.value = "";
-      token = "";
-      security = "";
-      mode = "connected";
-      connectionState = "connected";
-      connectionMessageKey = "holyrics.qrPairingSaved";
-      render();
+      try {
+        await connectCandidates({ ...qrConnection, lastSuccessfulHost: "" });
+      } catch (error) {
+        showSetupError(error, "holyrics.errors.qrAddressesFailed");
+      }
     } catch (error) {
-      token = "";
-      security = "";
       if (error?.kind === "canceled") {
         mode = "setup";
         render();
         return;
       }
-      failConnection(error);
+      showSetupError(error);
     }
   }
 
-  async function connectWithQr() {
-    let token = "";
-    let security = "";
-
-    try {
-      security = await readQrSecurity();
-      mode = "connecting";
-      render();
-      token = await qrCredential.decrypt(qrRecord, security);
-      security = "";
-      await connectClient(token);
-      token = "";
-      mode = "connected";
-      connectionState = "connected";
-      connectionMessageKey = "";
-      render();
-    } catch (error) {
-      token = "";
-      security = "";
-      if (error?.kind === "canceled") {
-        mode = "setup";
-        render();
-        return;
-      }
-      failConnection(error, {
-        offerRepair: ["authentication", "permission", "invalid-credential"].includes(error?.kind)
-      });
-    }
-  }
-
-  function onQrAction() {
-    if (mode !== "setup") return;
-    if (qrRecord && !manualTokenMode) connectWithQr();
-    else pairQrAndConnect();
-  }
-
-  function useManualToken() {
-    manualTokenMode = true;
+  async function connectManual() {
+    if (mode !== "setup" || setupView !== "manual") return;
+    const token = dom.holyricsToken.value;
+    mode = "connecting";
     setSetupMessage();
     render();
-    dom.holyricsToken.focus();
+    try {
+      await connectCandidates({
+        hosts: [dom.holyricsHost.value],
+        lastSuccessfulHost: dom.holyricsHost.value,
+        port: dom.holyricsPort.value,
+        token
+      });
+    } catch (error) {
+      mode = "setup";
+      setupView = "manual";
+      connectionState = "idle";
+      presentation = null;
+      setSetupMessage(ERROR_KEYS[error?.kind] || "holyrics.errors.network", true);
+      render();
+    }
   }
 
-  function forgetQrPairing() {
-    try {
-      qrCredential.forget();
-      qrRecord = null;
-      manualTokenMode = true;
-      dom.holyricsToken.value = "";
-      setSetupMessage("holyrics.qrPairingRemoved");
-    } catch (error) {
-      setSetupMessage(ERROR_KEYS[error?.kind] || "holyrics.errors.credentialStorage", true);
-    }
+  function showManualSetup() {
+    scanner?.cancel();
+    mode = "setup";
+    setupView = "manual";
+    setSetupMessage();
     render();
+    dom.holyricsHost.focus();
+  }
+
+  function showQrSetup() {
+    scanner?.cancel();
+    mode = "setup";
+    setupView = "qr";
+    setSetupMessage();
+    render();
+  }
+
+  function changeConnection() {
+    connectAttempt += 1;
+    scanner?.cancel();
+    client.disconnect();
+    try {
+      forgetHolyricsConnection();
+      savedConnection = null;
+      setSetupMessage();
+    } catch (error) {
+      setSetupMessage(ERROR_KEYS[error?.kind] || "holyrics.errors.connectionStorage", true);
+    }
+    mode = "setup";
+    setupView = "qr";
+    connectionState = "idle";
+    presentation = null;
+    dom.holyricsToken.value = "";
+    render();
+  }
+
+  function changeFont(delta) {
+    const current = Number(getLyricsFontStep?.()) || 0;
+    const next = Math.max(MIN_FONT_STEP, Math.min(MAX_FONT_STEP, current + delta));
+    if (next !== current) onLyricsFontStepChange?.(next);
+    refreshLayout();
+  }
+
+  function setLyricsMode(enabled) {
+    lyricsMode = Boolean(enabled);
+    if (!lyricsMode && mode === "scanning") scanner?.cancel();
+    render();
+    if (lyricsMode && mode === "setup" && savedConnection) autoConnect();
   }
 
   async function resolveQrSupport() {
@@ -367,22 +342,21 @@ export function createHolyricsReturnController({
       qrSupportReason = "qr-unsupported";
     }
     qrSupportResolved = true;
-    if (!qrSupported) manualTokenMode = true;
     render();
   }
 
   function init() {
     if (initialized) return;
     initialized = true;
-    const saved = loadConnection();
-    qrRecord = qrCredential.load();
-    manualTokenMode = !qrRecord;
-    dom.holyricsHost.value = saved.host;
-    dom.holyricsPort.value = String(saved.port);
+    savedConnection = loadHolyricsConnection();
+    removeObsoleteHolyricsCredentials();
+    if (savedConnection) {
+      dom.holyricsHost.value = savedConnection.lastSuccessfulHost || savedConnection.hosts[0];
+      dom.holyricsPort.value = String(savedConnection.port);
+    }
     scanner = createScanner({ videoElement: dom.holyricsQrVideo });
     render();
     resolveQrSupport();
-
     dom.holyricsButton.addEventListener("click", event => {
       event.stopPropagation();
       closeMenus();
@@ -390,13 +364,15 @@ export function createHolyricsReturnController({
     });
     dom.holyricsForm.addEventListener("submit", event => {
       event.preventDefault();
-      connectWithManualToken();
+      connectManual();
     });
-    dom.holyricsQrButton.addEventListener("click", onQrAction);
-    dom.holyricsUseManualButton.addEventListener("click", useManualToken);
-    dom.holyricsForgetQrButton.addEventListener("click", forgetQrPairing);
+    dom.holyricsOpenCameraButton.addEventListener("click", startQrScan);
+    dom.holyricsManualModeButton.addEventListener("click", showManualSetup);
+    dom.holyricsUseQrButton.addEventListener("click", showQrSetup);
     dom.holyricsQrCancelButton.addEventListener("click", () => scanner.cancel());
-    dom.holyricsDisconnectButton.addEventListener("click", disconnect);
+    dom.holyricsChangeConnectionButton.addEventListener("click", changeConnection);
+    dom.holyricsFontDecrease.addEventListener("click", () => changeFont(-1));
+    dom.holyricsFontIncrease.addEventListener("click", () => changeFont(1));
     window.addEventListener("beforeunload", destroy);
   }
 
@@ -405,6 +381,7 @@ export function createHolyricsReturnController({
   }
 
   function destroy() {
+    connectAttempt += 1;
     scanner?.destroy();
     client.disconnect();
   }

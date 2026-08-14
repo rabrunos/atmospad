@@ -13,7 +13,8 @@ export function getGlobalConfig(state) {
     keepScreenAwake: state.keepScreenAwake,
     animateActivePad: state.animateActivePad,
     swipeVariation: state.swipeVariation,
-    showPadsInLyrics: state.showPadsInLyrics
+    showPadsInLyrics: state.showPadsInLyrics,
+    lyricsFontStep: state.lyricsFontStep
   };
 }
 
@@ -38,7 +39,8 @@ export function normalizeGlobalConfig(config = DEFAULT_GLOBAL_CONFIG) {
     keepScreenAwake: Boolean(merged.keepScreenAwake),
     animateActivePad: Boolean(merged.animateActivePad),
     swipeVariation: Boolean(merged.swipeVariation),
-    showPadsInLyrics: Boolean(merged.showPadsInLyrics)
+    showPadsInLyrics: Boolean(merged.showPadsInLyrics),
+    lyricsFontStep: clamp(Math.round(Number(merged.lyricsFontStep) || 0), -3, 4)
   };
 }
 

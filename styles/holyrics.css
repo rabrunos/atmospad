@@ -15,12 +15,12 @@
     .holyrics-return[hidden],
     .holyrics-empty[hidden],
     .holyrics-next-preview[hidden],
+    .holyrics-qr-setup[hidden],
     .holyrics-connection-fields[hidden],
     .holyrics-form-actions[hidden],
-    .holyrics-field[hidden],
     .holyrics-qr-support[hidden],
     .holyrics-scanner[hidden],
-    .holyrics-form-actions button[hidden] {
+    .holyrics-qr-setup button[hidden] {
       display: none;
     }
 
@@ -46,21 +46,35 @@
     }
 
     .holyrics-setup {
-      width: min(100%, 620px);
+      width: min(100%, 560px);
       max-height: 100%;
       margin: auto;
-      padding: 2px;
       display: grid;
-      gap: 14px;
+      gap: 12px;
       overflow-y: auto;
       overscroll-behavior: contain;
     }
 
-    .holyrics-help {
+    .holyrics-help,
+    .holyrics-qr-instruction {
       margin: 0;
       color: rgba(255,255,255,.7);
-      font-size: .88rem;
-      line-height: 1.45;
+      font-size: .84rem;
+      line-height: 1.4;
+      text-align: center;
+    }
+
+    .holyrics-qr-instruction {
+      color: rgba(255,255,255,.88);
+      font-weight: 800;
+    }
+
+    .holyrics-qr-setup,
+    .holyrics-scanner {
+      min-width: 0;
+      display: grid;
+      justify-items: center;
+      gap: 11px;
     }
 
     .holyrics-address-fields {
@@ -102,20 +116,15 @@
       box-shadow: 0 0 0 3px rgba(34,211,238,.11);
     }
 
-    .holyrics-form-actions,
-    .holyrics-status-row {
+    .holyrics-form-actions {
       display: flex;
       align-items: center;
+      justify-content: flex-end;
+      flex-wrap: wrap;
       gap: 10px;
     }
 
-    .holyrics-form-actions {
-      flex-wrap: wrap;
-      justify-content: flex-end;
-    }
-
     .holyrics-connect,
-    .holyrics-disconnect,
     .holyrics-secondary-action {
       min-height: 42px;
       border: 1px solid rgba(34,211,238,.3);
@@ -127,8 +136,15 @@
       font-weight: 880;
     }
 
-    .holyrics-connect:disabled {
-      opacity: .58;
+    .holyrics-camera-action {
+      width: min(100%, 280px);
+      min-height: 52px;
+      font-size: .9rem;
+    }
+
+    .holyrics-connect:disabled,
+    .holyrics-secondary-action:disabled {
+      opacity: .52;
       cursor: wait;
     }
 
@@ -138,37 +154,13 @@
       color: rgba(255,255,255,.82);
     }
 
-    .holyrics-secondary-action:disabled {
-      opacity: .58;
-      cursor: wait;
-    }
-
-    .holyrics-text-action {
-      min-height: 34px;
-      margin-inline-start: auto;
-      padding: 0 5px;
-      background: transparent;
-      color: rgba(255,255,255,.56);
-      font-size: .74rem;
-      font-weight: 760;
-      text-decoration: underline;
-      text-underline-offset: 3px;
-    }
-
-    .holyrics-disconnect {
-      min-height: 34px;
-      padding-inline: 13px;
-      border-color: rgba(255,255,255,.14);
-      background: rgba(255,255,255,.06);
-      color: rgba(255,255,255,.75);
-      font-size: .72rem;
-    }
-
     .holyrics-message {
+      min-height: 1.2em;
       margin: 0;
       color: rgba(255,255,255,.58);
-      font-size: .82rem;
-      line-height: 1.4;
+      font-size: .8rem;
+      line-height: 1.38;
+      text-align: center;
     }
 
     .holyrics-message.error {
@@ -183,26 +175,13 @@
       padding: 9px 11px;
       font-size: .76rem;
       line-height: 1.4;
-    }
-
-    .holyrics-scanner {
-      min-width: 0;
-      display: grid;
-      justify-items: center;
-      gap: 12px;
-    }
-
-    .holyrics-scanner p {
-      margin: 0;
-      color: rgba(255,255,255,.84);
-      font-size: .86rem;
-      font-weight: 820;
       text-align: center;
     }
 
     .holyrics-camera-frame {
       position: relative;
-      width: min(100%, 440px);
+      width: min(100%, 420px);
+      max-height: 46dvh;
       aspect-ratio: 4 / 3;
       overflow: hidden;
       border: 1px solid rgba(34,211,238,.28);
@@ -235,67 +214,108 @@
       min-height: 0;
       display: grid;
       grid-template-rows: auto minmax(0, 1fr);
-      gap: clamp(8px, 1.5vw, 14px);
+      gap: 3px;
       overflow: hidden;
     }
 
     .holyrics-performance-meta {
       min-width: 0;
+      min-height: 42px;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
+      gap: 8px;
     }
 
     .holyrics-presentation-meta {
       min-width: 0;
       display: flex;
       align-items: baseline;
-      gap: 9px;
-      color: rgba(255,255,255,.62);
-      font-size: clamp(.68rem, 1.8vw, .78rem);
+      gap: 7px;
+      color: rgba(255,255,255,.55);
+      font-size: clamp(.66rem, 1.7vw, .76rem);
+      overflow: hidden;
     }
 
-    .holyrics-presentation-name {
+    .holyrics-presentation-meta strong {
       min-width: 0;
       overflow: hidden;
-      color: rgba(255,255,255,.84);
-      font-weight: 850;
+      color: rgba(255,255,255,.78);
+      font-weight: 820;
       text-overflow: ellipsis;
       white-space: nowrap;
     }
 
-    .holyrics-slide-number {
+    .holyrics-presentation-meta span {
       flex: 0 0 auto;
       white-space: nowrap;
+    }
+
+    .holyrics-toolbar-actions {
+      flex: 0 0 auto;
+      display: flex;
+      align-items: center;
+      gap: 3px;
     }
 
     .holyrics-connection-status {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      color: rgba(255,255,255,.64);
-      font-size: .7rem;
+      width: 9px;
+      height: 9px;
+      overflow: hidden;
+      border-radius: 50%;
+      background: #34d399;
+      box-shadow: 0 0 10px rgba(52,211,153,.62);
+      color: transparent;
+      font-size: 0;
+    }
+
+    .holyrics-connection-status.reconnecting,
+    .holyrics-connection-status.storage-warning {
+      width: auto;
+      height: auto;
+      border-radius: 0;
+      background: transparent;
+      box-shadow: none;
+      color: #fdba74;
+      font-size: .68rem;
+    }
+
+    .holyrics-connection-status.storage-warning {
+      max-width: min(42vw, 260px);
+      overflow: hidden;
+      color: #fde68a;
+      text-overflow: ellipsis;
       white-space: nowrap;
     }
 
-    .holyrics-connection-status::before {
-      content: "";
-      width: 7px;
-      height: 7px;
-      flex: 0 0 auto;
-      border-radius: 50%;
-      background: #34d399;
-      box-shadow: 0 0 12px rgba(52,211,153,.7);
+    .holyrics-font-action,
+    .holyrics-change-connection {
+      min-width: 42px;
+      min-height: 42px;
+      border: 1px solid transparent;
+      border-radius: 12px;
+      background: transparent;
+      color: rgba(255,255,255,.72);
+      font-size: .78rem;
+      font-weight: 900;
     }
 
-    .holyrics-connection-status.reconnecting::before {
-      background: #fb923c;
-      box-shadow: 0 0 12px rgba(251,146,60,.55);
+    .holyrics-change-connection {
+      font-size: 1.25rem;
+      line-height: 1;
+    }
+
+    .holyrics-font-action:active,
+    .holyrics-change-connection:active {
+      background: rgba(255,255,255,.08);
+    }
+
+    .holyrics-font-action:disabled {
+      opacity: .28;
     }
 
     .holyrics-content {
-      width: min(100%, 1120px);
+      width: min(100%, 1160px);
       min-width: 0;
       min-height: 0;
       margin: auto;
@@ -318,11 +338,11 @@
     .holyrics-empty {
       width: 100%;
       margin: 0;
-      padding: clamp(10px, 3vw, 34px) clamp(4px, 3vw, 28px);
-      color: rgba(255,255,255,.97);
-      font-size: clamp(1.45rem, 5vw, 3.9rem);
+      padding: clamp(4px, 1.8vw, 18px) clamp(4px, 3vw, 28px);
+      color: rgba(255,255,255,.98);
+      font-size: clamp(1.2rem, calc(5vw + var(--lyrics-font-adjust, 0rem)), calc(4.1rem + var(--lyrics-font-adjust, 0rem)));
       font-weight: 790;
-      line-height: 1.22;
+      line-height: 1.18;
       letter-spacing: -.025em;
       overflow-wrap: anywhere;
       text-align: center;
@@ -331,19 +351,19 @@
 
     .holyrics-empty {
       color: rgba(255,255,255,.54);
-      font-size: clamp(1rem, 3vw, 1.5rem);
+      font-size: clamp(1rem, 3vw, 1.45rem);
       font-weight: 720;
       letter-spacing: 0;
     }
 
     .holyrics-next-preview {
       min-width: 0;
-      border-top: 1px solid rgba(255,255,255,.14);
-      padding: clamp(9px, 1.8vw, 16px) clamp(4px, 3vw, 28px) 2px;
-      color: rgba(255,255,255,.56);
-      font-size: clamp(.94rem, 2.7vw, 1.55rem);
+      border-top: 1px solid rgba(255,255,255,.12);
+      padding: clamp(6px, 1.1vw, 10px) clamp(4px, 3vw, 28px) 1px;
+      color: rgba(255,255,255,.5);
+      font-size: clamp(.82rem, calc(2.35vw + var(--lyrics-next-font-adjust, 0rem)), calc(1.45rem + var(--lyrics-next-font-adjust, 0rem)));
       font-weight: 680;
-      line-height: 1.25;
+      line-height: 1.2;
       overflow: hidden;
       text-align: center;
       text-overflow: ellipsis;
@@ -360,27 +380,40 @@
 
     body.lyrics-mode .performance-area {
       grid-template-rows: minmax(0, 1fr) auto;
-      gap: clamp(7px, 1.3vw, 12px);
+      gap: clamp(5px, 1vw, 8px);
       overflow: hidden;
     }
 
     body.lyrics-mode .holyrics-panel {
       grid-row: 1;
-      padding: clamp(11px, 2vw, 20px);
+      padding: clamp(9px, 1.6vw, 16px);
       display: grid;
       grid-template-rows: auto minmax(0, 1fr);
-      gap: clamp(8px, 1.5vw, 14px);
+      gap: 8px;
+    }
+
+    body.lyrics-mode.holyrics-connected .holyrics-panel {
+      grid-template-rows: minmax(0, 1fr);
+      padding: clamp(4px, .8vw, 8px) clamp(7px, 1.2vw, 12px);
+      border-color: rgba(255,255,255,.07);
+      border-radius: clamp(13px, 2vw, 20px);
+      background: rgba(255,255,255,.025);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.035);
+    }
+
+    body.lyrics-mode.holyrics-connected .holyrics-panel-head {
+      display: none;
     }
 
     body.lyrics-mode .pad-grid {
       grid-row: 2;
-      width: min(100%, 660px);
+      width: min(100%, 680px);
       height: auto;
       min-height: 0;
       margin-inline: auto;
       grid-template-columns: repeat(6, minmax(0, 1fr));
-      grid-template-rows: repeat(2, minmax(44px, 1fr));
-      gap: clamp(4px, 1vw, 7px);
+      grid-template-rows: repeat(2, 44px);
+      gap: 6px;
       overflow: visible;
     }
 
@@ -394,11 +427,11 @@
 
     body.lyrics-mode .note {
       --grow: 0px;
-      min-height: 44px;
-      aspect-ratio: 1.35 / 1;
+      min-height: 42px;
+      aspect-ratio: auto;
       margin: 0;
-      border-radius: clamp(10px, 1.8vw, 15px);
-      padding: 5px;
+      border-radius: clamp(9px, 1.5vw, 13px);
+      padding: 4px;
       display: grid;
       grid-template-rows: 1fr;
       place-items: center;
@@ -411,7 +444,9 @@
       margin: 0;
     }
 
-    body.lyrics-mode .note.selected::before {
+    body.lyrics-mode .note.selected::before,
+    body.lyrics-mode .variation-name,
+    body.lyrics-mode .variation-controls {
       display: none;
     }
 
@@ -427,8 +462,8 @@
     body.lyrics-mode .note.selected .note-label {
       align-self: center;
       justify-self: center;
-      padding: 8px 0 0;
-      font-size: clamp(.9rem, 3.5vw, 1.35rem);
+      padding: 7px 0 0;
+      font-size: clamp(.88rem, 3.2vw, 1.28rem);
       line-height: 1;
     }
 
@@ -442,7 +477,7 @@
       border-radius: 0;
       background: transparent;
       color: rgba(255,255,255,.68);
-      font-size: clamp(.58rem, 1.8vw, .72rem);
+      font-size: clamp(.58rem, 1.7vw, .7rem);
       line-height: 1;
     }
 
@@ -452,45 +487,47 @@
       color: #fff;
     }
 
-    body.lyrics-mode .variation-name,
-    body.lyrics-mode .variation-controls {
-      display: none;
-    }
-
     @media (orientation: landscape) {
-      body.lyrics-mode .performance-area {
-        gap: clamp(5px, 1vw, 9px);
-      }
-
       body.lyrics-mode .holyrics-panel {
-        padding: clamp(8px, 1.4vw, 15px);
+        padding: 7px 10px;
       }
 
       body.lyrics-mode .pad-grid {
-        width: min(100%, 1120px);
+        grid-template-rows: repeat(2, 38px);
+        gap: 5px 7px;
+      }
+
+      body.lyrics-mode .note {
+        min-height: 38px;
+      }
+
+      body.lyrics-mode .holyrics-lyrics {
+        padding-block: 2px;
+        font-size: clamp(1.2rem, calc(4.5vh + var(--lyrics-font-adjust, 0rem)), calc(3.5rem + var(--lyrics-font-adjust, 0rem)));
+        line-height: 1.13;
+      }
+
+      body.lyrics-mode .holyrics-next-preview {
+        padding-top: 5px;
+        font-size: clamp(.78rem, calc(2.25vh + var(--lyrics-next-font-adjust, 0rem)), calc(1.2rem + var(--lyrics-next-font-adjust, 0rem)));
+      }
+
+      .holyrics-camera-frame {
+        width: min(52vw, 420px);
+        max-height: 44dvh;
+      }
+    }
+
+    @media (orientation: landscape) and (min-width: 840px) {
+      body.lyrics-mode .pad-grid {
+        width: min(100%, 1160px);
         grid-template-columns: repeat(12, minmax(0, 1fr));
-        grid-template-rows: minmax(42px, 1fr);
+        grid-template-rows: 42px;
+        gap: clamp(5px, .65vw, 8px);
       }
 
       body.lyrics-mode .note {
         min-height: 42px;
-        aspect-ratio: 1.45 / 1;
-      }
-
-      body.lyrics-mode .holyrics-lyrics {
-        padding-block: clamp(6px, 1.4vw, 18px);
-        font-size: clamp(1.35rem, 4.4vh, 3.3rem);
-        line-height: 1.16;
-      }
-
-      body.lyrics-mode .holyrics-next-preview {
-        padding-top: clamp(7px, 1.3vh, 12px);
-        font-size: clamp(.84rem, 2.5vh, 1.25rem);
-      }
-
-      .holyrics-camera-frame {
-        width: min(52vw, 440px);
-        max-height: 48dvh;
       }
     }
 
@@ -499,74 +536,43 @@
         grid-template-columns: minmax(0, 1fr) 94px;
       }
 
-      .holyrics-performance-meta {
-        align-items: flex-start;
-      }
-
-      .holyrics-status-row {
-        gap: 6px;
-      }
-
-      .holyrics-connection-status {
-        max-width: 92px;
-        overflow: hidden;
-        text-overflow: ellipsis;
-      }
-
-      body.lyrics-mode .holyrics-panel-head {
-        display: none;
-      }
-
-      body.lyrics-mode .holyrics-panel {
-        grid-template-rows: minmax(0, 1fr);
-      }
-
-      body.lyrics-mode .holyrics-lyrics {
-        font-size: clamp(1.25rem, 7vw, 2.2rem);
-      }
-
       .holyrics-form-actions {
         align-items: stretch;
       }
 
-      .holyrics-connect,
-      .holyrics-secondary-action {
+      .holyrics-form-actions .holyrics-connect,
+      .holyrics-form-actions .holyrics-secondary-action {
         flex: 1 1 100%;
       }
 
-      .holyrics-text-action {
-        margin-inline: auto;
-      }
-    }
-
-    @media (orientation: landscape) and (max-width: 520px) {
-      body.lyrics-mode .pad-grid {
-        width: min(100%, 460px);
-        grid-template-columns: repeat(6, minmax(0, 1fr));
-        grid-template-rows: repeat(2, minmax(38px, 1fr));
+      body.lyrics-mode .holyrics-panel {
+        grid-template-rows: auto minmax(0, 1fr);
       }
 
-      body.lyrics-mode .note {
-        min-height: 38px;
-        aspect-ratio: 1.55 / 1;
+      body.lyrics-mode.holyrics-connected .holyrics-panel {
+        grid-template-rows: minmax(0, 1fr);
+      }
+
+      .holyrics-performance-meta {
+        min-height: 40px;
+      }
+
+      .holyrics-presentation-meta {
+        gap: 5px;
       }
     }
 
     @media (max-width: 390px) {
       body.lyrics-mode .holyrics-panel {
-        padding: 9px;
+        padding: 7px;
       }
 
       body.lyrics-mode .pad-grid {
-        gap: 4px;
-      }
-
-      body.lyrics-mode .note {
-        min-height: 42px;
+        gap: 5px;
       }
 
       body.lyrics-mode .note-label,
       body.lyrics-mode .note.selected .note-label {
-        font-size: .92rem;
+        font-size: .9rem;
       }
     }

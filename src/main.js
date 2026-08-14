@@ -130,7 +130,13 @@ const menuController = createMenuController({
 const holyricsReturnController = createHolyricsReturnController({
   dom,
   closeMenus: menuController.closeMenus,
-  getShowPadsInLyrics: () => state.showPadsInLyrics
+  getShowPadsInLyrics: () => state.showPadsInLyrics,
+  getLyricsFontStep: () => state.lyricsFontStep,
+  onLyricsFontStepChange(step) {
+    state.lyricsFontStep = step;
+    scheduleGlobalSave();
+  },
+  requestPersistentStorage
 });
 
 function setStatus(message) {
@@ -277,6 +283,7 @@ function applyGlobalConfig(config = null) {
   state.animateActivePad = merged.animateActivePad;
   state.swipeVariation = merged.swipeVariation;
   state.showPadsInLyrics = merged.showPadsInLyrics;
+  state.lyricsFontStep = merged.lyricsFontStep;
 
   renderLocalizedUi(dom);
   renderGlobalSettingsUi(dom, state);

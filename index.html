@@ -266,8 +266,21 @@
         </div>
 
         <form class="holyrics-setup" id="holyricsForm">
-          <p class="holyrics-help" data-i18n="holyrics.help">Conecte ao computador com Holyrics na mesma rede. O token precisa apenas da permissão GetCurrentPresentation.</p>
-          <div class="holyrics-connection-fields" id="holyricsConnectionFields">
+          <p class="holyrics-help" data-i18n="holyrics.help">Leia o QR da permissão em Holyrics &gt; Configurações &gt; API Server.</p>
+          <div class="holyrics-qr-setup" id="holyricsQrSetup">
+            <p class="holyrics-qr-instruction" data-i18n="holyrics.qrInstruction">Aponte a câmera para o QR do API Server.</p>
+            <button class="holyrics-connect holyrics-camera-action" id="holyricsOpenCameraButton" type="button" data-i18n="holyrics.openCamera">Abrir câmera</button>
+            <div class="holyrics-scanner" id="holyricsScanner" hidden>
+              <div class="holyrics-camera-frame">
+                <video id="holyricsQrVideo" playsinline muted aria-label="Câmera para leitura do QR do API Server" data-i18n-aria-label="holyrics.qrCameraLabel"></video>
+                <div class="holyrics-camera-guide" aria-hidden="true"></div>
+              </div>
+              <button class="holyrics-secondary-action" id="holyricsQrCancelButton" type="button" data-i18n="holyrics.cancelQrScan">Cancelar leitura</button>
+            </div>
+            <button class="holyrics-secondary-action" id="holyricsManualModeButton" type="button" data-i18n="holyrics.connectManually">Conectar manualmente</button>
+            <div class="holyrics-qr-support" id="holyricsQrSupport" hidden></div>
+          </div>
+          <div class="holyrics-connection-fields" id="holyricsConnectionFields" hidden>
             <div class="holyrics-address-fields">
               <label class="holyrics-field">
                 <span data-i18n="holyrics.host">IP ou host</span>
@@ -278,27 +291,16 @@
                 <input id="holyricsPort" type="number" inputmode="numeric" min="1" max="65535" value="8091" required />
               </label>
             </div>
-            <label class="holyrics-field" id="holyricsTokenField">
-              <span data-i18n="holyrics.token">Token de acesso</span>
+            <label class="holyrics-field">
+              <span data-i18n="holyrics.token">Token da API</span>
               <input id="holyricsToken" type="password" autocomplete="off" data-i18n-placeholder="holyrics.tokenPlaceholder" required />
             </label>
           </div>
-          <div class="holyrics-form-actions" id="holyricsFormActions">
-            <button class="holyrics-connect" id="holyricsQrButton" type="button" data-i18n="holyrics.pairQrAndConnect">Vincular QR e conectar</button>
-            <button class="holyrics-secondary-action" id="holyricsConnectButton" type="submit" data-i18n="holyrics.connectWithTokenOnly">Conectar somente com token</button>
-            <button class="holyrics-secondary-action" id="holyricsUseManualButton" type="button" data-i18n="holyrics.useManualToken" hidden>Usar token manualmente</button>
-            <button class="holyrics-text-action" id="holyricsForgetQrButton" type="button" data-i18n="holyrics.forgetQrPairing" hidden>Esquecer vínculo QR</button>
+          <div class="holyrics-form-actions" id="holyricsFormActions" hidden>
+            <button class="holyrics-connect" id="holyricsConnectButton" type="submit" data-i18n="holyrics.connect">Conectar</button>
+            <button class="holyrics-secondary-action" id="holyricsUseQrButton" type="button" data-i18n="holyrics.useQrCode">Usar QR Code</button>
           </div>
-          <div class="holyrics-qr-support" id="holyricsQrSupport" hidden></div>
           <div class="holyrics-message" id="holyricsSetupMessage" role="status" aria-live="polite"></div>
-          <div class="holyrics-scanner" id="holyricsScanner" hidden>
-            <p data-i18n="holyrics.qrInstruction">Aponte a câmera para o QR exibido pelo Holyrics</p>
-            <div class="holyrics-camera-frame">
-              <video id="holyricsQrVideo" playsinline muted aria-label="Câmera para leitura do QR do Holyrics" data-i18n-aria-label="holyrics.qrCameraLabel"></video>
-              <div class="holyrics-camera-guide" aria-hidden="true"></div>
-            </div>
-            <button class="holyrics-secondary-action" id="holyricsQrCancelButton" type="button" data-i18n="holyrics.cancelQrScan">Cancelar leitura</button>
-          </div>
         </form>
 
         <div class="holyrics-return" id="holyricsReturn" hidden>
@@ -307,9 +309,11 @@
               <strong id="holyricsPresentationName"></strong>
               <span id="holyricsSlideIndicator"></span>
             </div>
-            <div class="holyrics-status-row">
+            <div class="holyrics-toolbar-actions">
               <span class="holyrics-connection-status" id="holyricsConnectionStatus" role="status" aria-live="polite"></span>
-              <button class="holyrics-disconnect" id="holyricsDisconnectButton" type="button" data-i18n="holyrics.disconnect">Disconnect</button>
+              <button class="holyrics-font-action" id="holyricsFontDecrease" type="button" aria-label="Diminuir tamanho da letra" data-i18n-aria-label="holyrics.decreaseFont">A−</button>
+              <button class="holyrics-font-action" id="holyricsFontIncrease" type="button" aria-label="Aumentar tamanho da letra" data-i18n-aria-label="holyrics.increaseFont">A+</button>
+              <button class="holyrics-change-connection" id="holyricsChangeConnectionButton" type="button" aria-label="Alterar conexão" data-i18n-aria-label="holyrics.changeConnection">⋯</button>
             </div>
           </div>
           <div class="holyrics-content">
@@ -333,6 +337,7 @@
       navigator.serviceWorker.register("./sw.js");
     }
   </script>
+  <script src="./vendor/jsQR.js"></script>
   <script type="module" src="./src/main.js"></script>
 </body>
 </html>

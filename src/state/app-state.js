@@ -16,6 +16,7 @@ export const state = {
   animateActivePad: DEFAULT_GLOBAL_CONFIG.animateActivePad,
   swipeVariation: DEFAULT_GLOBAL_CONFIG.swipeVariation,
   showPadsInLyrics: DEFAULT_GLOBAL_CONFIG.showPadsInLyrics,
+  lyricsFontStep: DEFAULT_GLOBAL_CONFIG.lyricsFontStep,
   selectedNoteId: null,
   playingNoteId: null,
   variationByNote: Object.fromEntries(notes.map(note => [note.id, 0])),
