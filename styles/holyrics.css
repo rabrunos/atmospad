@@ -483,14 +483,16 @@
       min-height: 0;
       display: grid;
       place-items: center;
+      padding: clamp(4px, 1.8vw, 18px) clamp(4px, 1.4vw, 20px);
       overflow: hidden;
     }
 
     .holyrics-lyrics,
     .holyrics-empty {
-      width: 100%;
+      width: max-content;
+      max-width: 100%;
       margin: 0;
-      padding: clamp(4px, 1.8vw, 18px) clamp(4px, 1.4vw, 20px);
+      padding: 0;
       color: rgba(255,255,255,.98);
       font-size: clamp(1.2rem, 5vw, 4.1rem);
       font-weight: 790;
@@ -502,6 +504,7 @@
     }
 
     .holyrics-empty {
+      width: 100%;
       color: rgba(255,255,255,.54);
       font-size: clamp(1rem, 3vw, 1.45rem);
       font-weight: 720;
@@ -645,8 +648,11 @@
         padding: 7px 10px;
       }
 
-      body.lyrics-mode .holyrics-lyrics {
+      body.lyrics-mode .holyrics-current-slide {
         padding-block: 2px;
+      }
+
+      body.lyrics-mode .holyrics-lyrics {
         font-size: clamp(1.2rem, 4.5vh, 3.5rem);
         line-height: 1.13;
       }

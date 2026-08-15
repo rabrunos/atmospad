@@ -17,9 +17,29 @@ const FONT_STEP_REM = 0.16;
 const MIN_FITTED_FONT_PX = 10;
 // Defensive ceiling for corrupt/extreme layouts; normal A+ availability is measured below it.
 const MAX_MEASURED_FONT_PX = 512;
-const FIT_TOLERANCE_PX = 1;
+const FIT_SAFETY_PX = 1;
 const FONT_GROWTH_TOLERANCE_PX = 0.1;
 const DISCOVERY_HOST_TIMEOUT_MS = 2500;
+
+const PROBE_TYPOGRAPHY_PROPERTIES = [
+  "direction",
+  "fontFamily",
+  "fontFeatureSettings",
+  "fontKerning",
+  "fontOpticalSizing",
+  "fontStretch",
+  "fontStyle",
+  "fontVariant",
+  "fontVariantLigatures",
+  "fontVariationSettings",
+  "fontWeight",
+  "tabSize",
+  "textOrientation",
+  "textRendering",
+  "textTransform",
+  "wordSpacing",
+  "writingMode"
+];
 
 const ERROR_KEYS = {
   "invalid-address": "holyrics.errors.invalidAddress",
@@ -144,6 +164,7 @@ export function createHolyricsReturnController({
   let connectAttempt = 0;
   let fitFrame = 0;
   let resizeObserver = null;
+  let lyricsMeasureProbe = null;
 
   function setSetupMessage(key = "", isError = false) {
     setupMessageKey = key;
@@ -155,10 +176,71 @@ export function createHolyricsReturnController({
     managerMessageIsError = Boolean(key && isError);
   }
 
-  function lyricsFitAt(fontSize) {
-    dom.holyricsLyrics.style.fontSize = `${fontSize}px`;
-    return dom.holyricsLyrics.scrollHeight <= dom.holyricsCurrentSlide.clientHeight + FIT_TOLERANCE_PX
-      && dom.holyricsLyrics.scrollWidth <= dom.holyricsCurrentSlide.clientWidth + FIT_TOLERANCE_PX;
+  function createLyricsMeasureProbe() {
+    const probe = document.createElement("div");
+    probe.setAttribute("aria-hidden", "true");
+    probe.style.position = "fixed";
+    probe.style.left = "-100000px";
+    probe.style.top = "0";
+    probe.style.visibility = "hidden";
+    probe.style.pointerEvents = "none";
+    probe.style.width = "max-content";
+    probe.style.maxWidth = "none";
+    probe.style.height = "auto";
+    probe.style.margin = "0";
+    probe.style.padding = "0";
+    probe.style.border = "0";
+    probe.style.boxSizing = "content-box";
+    probe.style.whiteSpace = "pre";
+    probe.style.overflow = "visible";
+    document.body.append(probe);
+    return probe;
+  }
+
+  function proportionalTypographyValue(value, fontSize, unit) {
+    if (value === "normal") return value;
+    const pixels = Number.parseFloat(value);
+    if (!Number.isFinite(pixels) || fontSize <= 0) return value;
+    const ratio = Math.round((pixels / fontSize) * 100000) / 100000;
+    return `${ratio}${unit}`;
+  }
+
+  function syncLyricsMeasureProbe(lyricsStyle) {
+    if (!lyricsMeasureProbe) return;
+    for (const property of PROBE_TYPOGRAPHY_PROPERTIES) {
+      lyricsMeasureProbe.style[property] = lyricsStyle[property];
+    }
+    const computedFontSize = Number.parseFloat(lyricsStyle.fontSize);
+    lyricsMeasureProbe.style.lineHeight = proportionalTypographyValue(
+      lyricsStyle.lineHeight,
+      computedFontSize,
+      ""
+    );
+    lyricsMeasureProbe.style.letterSpacing = proportionalTypographyValue(
+      lyricsStyle.letterSpacing,
+      computedFontSize,
+      "em"
+    );
+    lyricsMeasureProbe.style.whiteSpace = "pre";
+    lyricsMeasureProbe.textContent = dom.holyricsLyrics.textContent;
+  }
+
+  function currentSlideUsableArea() {
+    const style = getComputedStyle(dom.holyricsCurrentSlide);
+    const horizontalPadding = (Number.parseFloat(style.paddingLeft) || 0)
+      + (Number.parseFloat(style.paddingRight) || 0);
+    const verticalPadding = (Number.parseFloat(style.paddingTop) || 0)
+      + (Number.parseFloat(style.paddingBottom) || 0);
+    return {
+      width: Math.max(0, dom.holyricsCurrentSlide.clientWidth - horizontalPadding),
+      height: Math.max(0, dom.holyricsCurrentSlide.clientHeight - verticalPadding)
+    };
+  }
+
+  function measureIntrinsicLyrics(fontSize) {
+    lyricsMeasureProbe.style.fontSize = `${fontSize}px`;
+    const rect = lyricsMeasureProbe.getBoundingClientRect();
+    return { width: rect.width, height: rect.height };
   }
 
   function normalizeFontStep(value) {
@@ -175,18 +257,27 @@ export function createHolyricsReturnController({
     fitFrame = 0;
     dom.holyricsLyrics.style.removeProperty("font-size");
     dom.holyricsFontIncrease.disabled = true;
-    if (!lyricsMode || mode !== "connected" || managerOpen || dom.holyricsLyrics.hidden) return;
+    if (!lyricsMeasureProbe || !lyricsMode || mode !== "connected" || managerOpen || dom.holyricsLyrics.hidden) return;
     if (dom.holyricsCurrentSlide.clientHeight <= 0 || dom.holyricsCurrentSlide.clientWidth <= 0) return;
 
-    const baseSize = Number.parseFloat(getComputedStyle(dom.holyricsLyrics).fontSize);
+    const lyricsStyle = getComputedStyle(dom.holyricsLyrics);
+    const baseSize = Number.parseFloat(lyricsStyle.fontSize);
     if (!Number.isFinite(baseSize) || baseSize <= 0) return;
+    syncLyricsMeasureProbe(lyricsStyle);
+    const usableArea = currentSlideUsableArea();
+    if (usableArea.width <= FIT_SAFETY_PX || usableArea.height <= FIT_SAFETY_PX) return;
+    const fits = fontSize => {
+      const measured = measureIntrinsicLyrics(fontSize);
+      return measured.width <= usableArea.width - FIT_SAFETY_PX
+        && measured.height <= usableArea.height - FIT_SAFETY_PX;
+    };
     const step = normalizeFontStep(getLyricsFontStep?.());
     const preferredSize = preferredFontSize(baseSize, step);
     const nextPreferredSize = preferredFontSize(baseSize, Math.min(MAX_LYRICS_FONT_STEP, step + 1));
     const sizing = resolveLyricsFontSizing({
       preferredSize,
       nextPreferredSize,
-      fits: lyricsFitAt
+      fits
     });
     dom.holyricsLyrics.style.fontSize = `${sizing.effectiveSize}px`;
     dom.holyricsFontIncrease.disabled = step >= MAX_LYRICS_FONT_STEP || !sizing.canIncrease;
@@ -694,12 +785,16 @@ export function createHolyricsReturnController({
       dom.holyricsPort.value = String(lastProfile.port);
     }
     scanner = createScanner({ videoElement: dom.holyricsQrVideo });
+    lyricsMeasureProbe = createLyricsMeasureProbe();
     if (typeof ResizeObserver === "function") {
       resizeObserver = new ResizeObserver(scheduleLyricsFit);
       resizeObserver.observe(dom.holyricsCurrentSlide);
     }
     window.addEventListener("resize", scheduleLyricsFit);
     window.addEventListener("orientationchange", scheduleLyricsFit);
+    Promise.resolve(document.fonts?.ready)
+      .then(() => lyricsMeasureProbe && scheduleLyricsFit())
+      .catch(() => {});
     render();
     resolveQrSupport();
     dom.holyricsButton.addEventListener("click", event => {
@@ -735,6 +830,8 @@ export function createHolyricsReturnController({
     fitFrame = 0;
     resizeObserver?.disconnect();
     resizeObserver = null;
+    lyricsMeasureProbe?.remove();
+    lyricsMeasureProbe = null;
     window.removeEventListener("resize", scheduleLyricsFit);
     window.removeEventListener("orientationchange", scheduleLyricsFit);
     scanner?.destroy();
