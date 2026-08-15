@@ -1,4 +1,5 @@
 import { createHolyricsQrScanner } from "../browser/holyrics-qr-scanner.js";
+import { MAX_LYRICS_FONT_STEP, MIN_LYRICS_FONT_STEP } from "../config/defaults.js";
 import {
   loadHolyricsConnections,
   orderHolyricsConnections,
@@ -12,10 +13,12 @@ import {
 import { createHolyricsClient } from "../holyrics/holyrics-client.js";
 import { t } from "../i18n/index.js";
 
-const MIN_FONT_STEP = -3;
-const MAX_FONT_STEP = 4;
+const FONT_STEP_REM = 0.16;
 const MIN_FITTED_FONT_PX = 10;
+// Defensive ceiling for corrupt/extreme layouts; normal A+ availability is measured below it.
+const MAX_MEASURED_FONT_PX = 512;
 const FIT_TOLERANCE_PX = 1;
+const FONT_GROWTH_TOLERANCE_PX = 0.1;
 const DISCOVERY_HOST_TIMEOUT_MS = 2500;
 
 const ERROR_KEYS = {
@@ -49,12 +52,57 @@ export function findLargestFittingLyricsFont(preferredSize, fits, minimumSize = 
 
   let smallestFit = floorSize;
   let largestOverflow = preferredSize;
-  for (let index = 0; index < 9; index += 1) {
+  for (let index = 0; index < 12; index += 1) {
     const candidate = (smallestFit + largestOverflow) / 2;
     if (fits(candidate)) smallestFit = candidate;
     else largestOverflow = candidate;
   }
   return Math.floor(smallestFit * 100) / 100;
+}
+
+export function findLargestSafeLyricsFont(fits, {
+  minimumSize = MIN_FITTED_FONT_PX,
+  initialSize = 64,
+  maximumSize = MAX_MEASURED_FONT_PX
+} = {}) {
+  const minimum = Math.max(1, Number(minimumSize) || MIN_FITTED_FONT_PX);
+  const maximum = Math.max(minimum, Number(maximumSize) || MAX_MEASURED_FONT_PX);
+  if (!fits(minimum)) return minimum;
+
+  let largestFit = minimum;
+  let smallestOverflow = Math.min(maximum, Math.max(minimum + 1, Number(initialSize) || 64));
+  if (fits(smallestOverflow)) {
+    largestFit = smallestOverflow;
+    while (largestFit < maximum) {
+      smallestOverflow = Math.min(maximum, Math.max(largestFit + 1, largestFit * 1.5));
+      if (!fits(smallestOverflow)) break;
+      largestFit = smallestOverflow;
+    }
+    if (largestFit >= maximum) return maximum;
+  }
+
+  return findLargestFittingLyricsFont(smallestOverflow, fits, largestFit);
+}
+
+export function resolveLyricsFontSizing({
+  preferredSize,
+  nextPreferredSize,
+  fits,
+  minimumSize = MIN_FITTED_FONT_PX,
+  maximumSize = MAX_MEASURED_FONT_PX
+}) {
+  const safeMaximum = findLargestSafeLyricsFont(fits, {
+    minimumSize,
+    initialSize: Math.max(preferredSize, nextPreferredSize),
+    maximumSize
+  });
+  const effectiveSize = Math.min(preferredSize, safeMaximum);
+  const nextEffectiveSize = Math.min(nextPreferredSize, safeMaximum);
+  return {
+    safeMaximum,
+    effectiveSize,
+    canIncrease: nextEffectiveSize > effectiveSize + FONT_GROWTH_TOLERANCE_PX
+  };
 }
 
 function createTimeoutError() {
@@ -113,16 +161,35 @@ export function createHolyricsReturnController({
       && dom.holyricsLyrics.scrollWidth <= dom.holyricsCurrentSlide.clientWidth + FIT_TOLERANCE_PX;
   }
 
+  function normalizeFontStep(value) {
+    const step = Math.round(Number(value) || 0);
+    return Math.max(MIN_LYRICS_FONT_STEP, Math.min(MAX_LYRICS_FONT_STEP, step));
+  }
+
+  function preferredFontSize(baseSize, step) {
+    const rootSize = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+    return Math.max(MIN_FITTED_FONT_PX, baseSize + step * FONT_STEP_REM * rootSize);
+  }
+
   function fitLyricsToViewport() {
     fitFrame = 0;
     dom.holyricsLyrics.style.removeProperty("font-size");
+    dom.holyricsFontIncrease.disabled = true;
     if (!lyricsMode || mode !== "connected" || managerOpen || dom.holyricsLyrics.hidden) return;
     if (dom.holyricsCurrentSlide.clientHeight <= 0 || dom.holyricsCurrentSlide.clientWidth <= 0) return;
 
-    const preferredSize = Number.parseFloat(getComputedStyle(dom.holyricsLyrics).fontSize);
-    if (!Number.isFinite(preferredSize) || preferredSize <= 0) return;
-    const fittedSize = findLargestFittingLyricsFont(preferredSize, lyricsFitAt);
-    dom.holyricsLyrics.style.fontSize = `${fittedSize}px`;
+    const baseSize = Number.parseFloat(getComputedStyle(dom.holyricsLyrics).fontSize);
+    if (!Number.isFinite(baseSize) || baseSize <= 0) return;
+    const step = normalizeFontStep(getLyricsFontStep?.());
+    const preferredSize = preferredFontSize(baseSize, step);
+    const nextPreferredSize = preferredFontSize(baseSize, Math.min(MAX_LYRICS_FONT_STEP, step + 1));
+    const sizing = resolveLyricsFontSizing({
+      preferredSize,
+      nextPreferredSize,
+      fits: lyricsFitAt
+    });
+    dom.holyricsLyrics.style.fontSize = `${sizing.effectiveSize}px`;
+    dom.holyricsFontIncrease.disabled = step >= MAX_LYRICS_FONT_STEP || !sizing.canIncrease;
   }
 
   function scheduleLyricsFit() {
@@ -132,11 +199,9 @@ export function createHolyricsReturnController({
 
   function refreshLayout() {
     dom.body?.classList.toggle("lyrics-pads-hidden", lyricsMode && !getShowPadsInLyrics());
-    const step = Math.max(MIN_FONT_STEP, Math.min(MAX_FONT_STEP, Number(getLyricsFontStep?.()) || 0));
-    dom.body?.style.setProperty("--lyrics-font-adjust", `${step * 0.16}rem`);
-    dom.body?.style.setProperty("--lyrics-next-font-adjust", `${step * 0.09}rem`);
-    dom.holyricsFontDecrease.disabled = step <= MIN_FONT_STEP;
-    dom.holyricsFontIncrease.disabled = step >= MAX_FONT_STEP;
+    const step = normalizeFontStep(getLyricsFontStep?.());
+    dom.holyricsFontDecrease.disabled = step <= MIN_LYRICS_FONT_STEP;
+    dom.holyricsFontIncrease.disabled = true;
     scheduleLyricsFit();
   }
 
@@ -588,8 +653,9 @@ export function createHolyricsReturnController({
   }
 
   function changeFont(delta) {
-    const current = Number(getLyricsFontStep?.()) || 0;
-    const next = Math.max(MIN_FONT_STEP, Math.min(MAX_FONT_STEP, current + delta));
+    if (delta > 0 && dom.holyricsFontIncrease.disabled) return;
+    const current = normalizeFontStep(getLyricsFontStep?.());
+    const next = Math.max(MIN_LYRICS_FONT_STEP, Math.min(MAX_LYRICS_FONT_STEP, current + delta));
     if (next !== current) onLyricsFontStepChange?.(next);
     refreshLayout();
   }

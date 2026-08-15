@@ -7,6 +7,10 @@ export const DEFAULT_APP_INFO = {
   githubUrl: ""
 };
 
+// Broad corruption guard; the practical A+ limit is measured from the active Lyrics layout.
+export const MIN_LYRICS_FONT_STEP = -3;
+export const MAX_LYRICS_FONT_STEP = 64;
+
 export const DEFAULT_GLOBAL_CONFIG = {
   language: "en",
   notation: "sharp",

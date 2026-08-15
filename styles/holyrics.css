@@ -468,7 +468,8 @@
     }
 
     .holyrics-content {
-      width: min(100%, 1160px);
+      width: 100%;
+      max-width: none;
       min-width: 0;
       min-height: 0;
       margin: auto;
@@ -489,15 +490,15 @@
     .holyrics-empty {
       width: 100%;
       margin: 0;
-      padding: clamp(4px, 1.8vw, 18px) clamp(4px, 3vw, 28px);
+      padding: clamp(4px, 1.8vw, 18px) clamp(4px, 1.4vw, 20px);
       color: rgba(255,255,255,.98);
-      font-size: clamp(1.2rem, calc(5vw + var(--lyrics-font-adjust, 0rem)), calc(4.1rem + var(--lyrics-font-adjust, 0rem)));
+      font-size: clamp(1.2rem, 5vw, 4.1rem);
       font-weight: 790;
       line-height: 1.18;
       letter-spacing: -.025em;
-      overflow-wrap: anywhere;
+      overflow-wrap: normal;
       text-align: center;
-      white-space: pre-wrap;
+      white-space: pre;
     }
 
     .holyrics-empty {
@@ -505,6 +506,8 @@
       font-size: clamp(1rem, 3vw, 1.45rem);
       font-weight: 720;
       letter-spacing: 0;
+      overflow-wrap: anywhere;
+      white-space: normal;
     }
 
     .holyrics-next-preview {
@@ -512,7 +515,7 @@
       border-top: 1px solid rgba(255,255,255,.12);
       padding: 4px clamp(4px, 3vw, 28px) 1px;
       color: rgba(255,255,255,.5);
-      font-size: clamp(.82rem, calc(2.35vw + var(--lyrics-next-font-adjust, 0rem)), calc(1.45rem + var(--lyrics-next-font-adjust, 0rem)));
+      font-size: clamp(.82rem, 2.35vw, 1.45rem);
       font-weight: 680;
       line-height: 1.1;
       overflow: hidden;
@@ -644,13 +647,13 @@
 
       body.lyrics-mode .holyrics-lyrics {
         padding-block: 2px;
-        font-size: clamp(1.2rem, calc(4.5vh + var(--lyrics-font-adjust, 0rem)), calc(3.5rem + var(--lyrics-font-adjust, 0rem)));
+        font-size: clamp(1.2rem, 4.5vh, 3.5rem);
         line-height: 1.13;
       }
 
       body.lyrics-mode .holyrics-next-preview {
         padding-top: 3px;
-        font-size: clamp(.78rem, calc(2.25vh + var(--lyrics-next-font-adjust, 0rem)), calc(1.2rem + var(--lyrics-next-font-adjust, 0rem)));
+        font-size: clamp(.78rem, 2.25vh, 1.2rem);
       }
 
       .holyrics-camera-frame {

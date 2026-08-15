@@ -1,4 +1,9 @@
-import { DEFAULT_GLOBAL_CONFIG, DEFAULT_PAD_CONFIG } from "../config/defaults.js";
+import {
+  DEFAULT_GLOBAL_CONFIG,
+  DEFAULT_PAD_CONFIG,
+  MAX_LYRICS_FONT_STEP,
+  MIN_LYRICS_FONT_STEP
+} from "../config/defaults.js";
 import { notes } from "../config/notes.js";
 import { resolveSupportedLanguage } from "../i18n/index.js";
 import { clamp } from "../utils/math.js";
@@ -40,7 +45,11 @@ export function normalizeGlobalConfig(config = DEFAULT_GLOBAL_CONFIG) {
     animateActivePad: Boolean(merged.animateActivePad),
     swipeVariation: Boolean(merged.swipeVariation),
     showPadsInLyrics: Boolean(merged.showPadsInLyrics),
-    lyricsFontStep: clamp(Math.round(Number(merged.lyricsFontStep) || 0), -3, 4)
+    lyricsFontStep: clamp(
+      Math.round(Number(merged.lyricsFontStep) || 0),
+      MIN_LYRICS_FONT_STEP,
+      MAX_LYRICS_FONT_STEP
+    )
   };
 }
 

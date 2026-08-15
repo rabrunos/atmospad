@@ -1,6 +1,6 @@
 "use strict";
 
-// Keep the existing release cache name; refresh the Holyrics connection-manager assets on install.
+// Keep the existing release cache name; refresh the content-aware Lyrics typography assets on install.
 const CACHE_NAME = "atmospad-static-v0.7.6";
 
 const STATIC_ASSETS = [
