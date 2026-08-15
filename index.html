@@ -18,7 +18,7 @@
     <header class="header">
       <div class="brand">
         <span class="brand-mark" aria-hidden="true"><img src="./assets/icons/icon.svg" alt="" /></span>
-        <span class="brand-text">AtmosPad</span>
+        <span class="brand-text" id="brandText">AtmosPad</span>
       </div>
 
       <div class="theme-picker" id="themePicker">
@@ -257,14 +257,7 @@
     <div class="performance-area" id="performanceArea">
       <section class="pad-grid" id="padGrid" aria-label="Note pads" data-i18n-aria-label="shell.padGridLabel"></section>
 
-      <aside class="holyrics-panel" id="holyricsPanel" aria-labelledby="holyricsPanelTitle" hidden>
-        <div class="holyrics-panel-head">
-          <div>
-            <div class="holyrics-eyebrow" data-i18n="holyrics.eyebrow">Holyrics</div>
-            <h2 id="holyricsPanelTitle" data-i18n="holyrics.title">Lyrics</h2>
-          </div>
-        </div>
-
+      <aside class="holyrics-panel" id="holyricsPanel" aria-label="Letras" data-i18n-aria-label="holyrics.title" hidden>
         <form class="holyrics-setup" id="holyricsForm">
           <p class="holyrics-help" data-i18n="holyrics.help">Leia o QR da permissão em Holyrics &gt; Configurações &gt; API Server.</p>
           <div class="holyrics-qr-setup" id="holyricsQrSetup">
@@ -301,7 +294,21 @@
             <button class="holyrics-secondary-action" id="holyricsUseQrButton" type="button" data-i18n="holyrics.useQrCode">Usar QR Code</button>
           </div>
           <div class="holyrics-message" id="holyricsSetupMessage" role="status" aria-live="polite"></div>
+          <button class="holyrics-secondary-action holyrics-manage-saved" id="holyricsManageConnectionsButton" type="button" data-i18n="holyrics.manageConnections" hidden>Gerenciar conexões salvas</button>
         </form>
+
+        <section class="holyrics-connections-manager" id="holyricsConnectionsManager" aria-labelledby="holyricsConnectionsTitle" hidden>
+          <div class="holyrics-manager-head">
+            <h2 id="holyricsConnectionsTitle" data-i18n="holyrics.connectionsTitle">Conexões Holyrics</h2>
+            <button class="holyrics-manager-close" id="holyricsManagerCloseButton" type="button" aria-label="Fechar conexões" data-i18n-aria-label="holyrics.closeConnections">×</button>
+          </div>
+          <div class="holyrics-connections-list" id="holyricsConnectionsList"></div>
+          <div class="holyrics-manager-actions">
+            <button class="holyrics-connect" id="holyricsManagerAddQrButton" type="button" data-i18n="holyrics.addByQr">Adicionar por QR</button>
+            <button class="holyrics-secondary-action" id="holyricsManagerAddManualButton" type="button" data-i18n="holyrics.addManually">Adicionar manualmente</button>
+          </div>
+          <div class="holyrics-message" id="holyricsManagerMessage" role="status" aria-live="polite"></div>
+        </section>
 
         <div class="holyrics-return" id="holyricsReturn" hidden>
           <div class="holyrics-performance-meta">
@@ -313,7 +320,7 @@
               <span class="holyrics-connection-status" id="holyricsConnectionStatus" role="status" aria-live="polite"></span>
               <button class="holyrics-font-action" id="holyricsFontDecrease" type="button" aria-label="Diminuir tamanho da letra" data-i18n-aria-label="holyrics.decreaseFont">A−</button>
               <button class="holyrics-font-action" id="holyricsFontIncrease" type="button" aria-label="Aumentar tamanho da letra" data-i18n-aria-label="holyrics.increaseFont">A+</button>
-              <button class="holyrics-change-connection" id="holyricsChangeConnectionButton" type="button" aria-label="Alterar conexão" data-i18n-aria-label="holyrics.changeConnection">⋯</button>
+              <button class="holyrics-change-connection" id="holyricsChangeConnectionButton" type="button" aria-label="Gerenciar conexões" data-i18n-aria-label="holyrics.manageConnections">⋯</button>
             </div>
           </div>
           <div class="holyrics-content">

@@ -1,6 +1,7 @@
 export function cacheDom(target = {}) {
   Object.assign(target, {
     body: document.body,
+    brandText: document.getElementById("brandText"),
     padGrid: document.getElementById("padGrid"),
     themePicker: document.getElementById("themePicker"),
     themeButton: document.getElementById("themeButton"),
@@ -69,6 +70,13 @@ export function cacheDom(target = {}) {
     holyricsQrVideo: document.getElementById("holyricsQrVideo"),
     holyricsQrCancelButton: document.getElementById("holyricsQrCancelButton"),
     holyricsSetupMessage: document.getElementById("holyricsSetupMessage"),
+    holyricsManageConnectionsButton: document.getElementById("holyricsManageConnectionsButton"),
+    holyricsConnectionsManager: document.getElementById("holyricsConnectionsManager"),
+    holyricsConnectionsList: document.getElementById("holyricsConnectionsList"),
+    holyricsManagerCloseButton: document.getElementById("holyricsManagerCloseButton"),
+    holyricsManagerAddQrButton: document.getElementById("holyricsManagerAddQrButton"),
+    holyricsManagerAddManualButton: document.getElementById("holyricsManagerAddManualButton"),
+    holyricsManagerMessage: document.getElementById("holyricsManagerMessage"),
     holyricsReturn: document.getElementById("holyricsReturn"),
     holyricsConnectionStatus: document.getElementById("holyricsConnectionStatus"),
     holyricsChangeConnectionButton: document.getElementById("holyricsChangeConnectionButton"),

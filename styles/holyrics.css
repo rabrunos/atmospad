@@ -20,29 +20,10 @@
     .holyrics-form-actions[hidden],
     .holyrics-qr-support[hidden],
     .holyrics-scanner[hidden],
-    .holyrics-qr-setup button[hidden] {
+    .holyrics-qr-setup button[hidden],
+    .holyrics-connections-manager[hidden],
+    .holyrics-manage-saved[hidden] {
       display: none;
-    }
-
-    .holyrics-panel-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-    }
-
-    .holyrics-eyebrow {
-      color: rgba(125,249,255,.78);
-      font-size: .68rem;
-      font-weight: 900;
-      letter-spacing: .16em;
-      text-transform: uppercase;
-    }
-
-    .holyrics-panel h2 {
-      margin: 3px 0 0;
-      font-size: clamp(1.05rem, 2.7vw, 1.35rem);
-      line-height: 1.05;
     }
 
     .holyrics-setup {
@@ -165,6 +146,178 @@
 
     .holyrics-message.error {
       color: #fda4af;
+    }
+
+    .holyrics-manage-saved {
+      justify-self: center;
+    }
+
+    .holyrics-connections-manager {
+      width: min(100%, 680px);
+      min-width: 0;
+      min-height: 0;
+      max-height: 100%;
+      margin: auto;
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr) auto auto;
+      gap: 10px;
+      overflow: hidden;
+    }
+
+    .holyrics-manager-head {
+      min-width: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .holyrics-manager-head h2 {
+      min-width: 0;
+      margin: 0;
+      font-size: clamp(1rem, 2.7vw, 1.25rem);
+      line-height: 1.15;
+    }
+
+    .holyrics-manager-close {
+      flex: 0 0 auto;
+      width: 42px;
+      height: 42px;
+      border: 1px solid rgba(255,255,255,.12);
+      border-radius: 13px;
+      background: rgba(255,255,255,.055);
+      color: rgba(255,255,255,.78);
+      font-size: 1.2rem;
+    }
+
+    .holyrics-connections-list {
+      min-width: 0;
+      min-height: 0;
+      display: grid;
+      align-content: start;
+      gap: 7px;
+      padding-right: 2px;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+    }
+
+    .holyrics-connection-row {
+      min-width: 0;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 7px;
+      border: 1px solid rgba(255,255,255,.11);
+      border-radius: 15px;
+      padding: 6px;
+      background: rgba(255,255,255,.035);
+    }
+
+    .holyrics-connection-row.active {
+      border-color: rgba(52,211,153,.34);
+      background: rgba(52,211,153,.055);
+    }
+
+    .holyrics-profile-connect {
+      min-width: 0;
+      min-height: 48px;
+      display: grid;
+      align-content: center;
+      gap: 3px;
+      border: 0;
+      border-radius: 10px;
+      padding: 5px 8px;
+      background: transparent;
+      color: var(--text);
+      text-align: left;
+    }
+
+    .holyrics-profile-connect:hover,
+    .holyrics-profile-connect:focus-visible {
+      background: rgba(255,255,255,.055);
+    }
+
+    .holyrics-profile-name,
+    .holyrics-profile-address {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .holyrics-profile-name {
+      font-size: .88rem;
+      font-weight: 850;
+    }
+
+    .holyrics-profile-address {
+      color: rgba(255,255,255,.55);
+      font-size: .7rem;
+    }
+
+    .holyrics-profile-actions {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      flex-wrap: wrap;
+      gap: 3px;
+    }
+
+    .holyrics-profile-active {
+      color: #86efac;
+      font-size: .64rem;
+      font-weight: 850;
+    }
+
+    .holyrics-row-action {
+      min-width: 36px;
+      min-height: 36px;
+      border: 1px solid rgba(255,255,255,.1);
+      border-radius: 10px;
+      padding: 0 9px;
+      background: rgba(255,255,255,.045);
+      color: rgba(255,255,255,.76);
+      font-size: .72rem;
+      font-weight: 800;
+    }
+
+    .holyrics-row-action.danger {
+      border-color: rgba(251,113,133,.2);
+      color: #fda4af;
+    }
+
+    .holyrics-rename-form {
+      grid-column: 1 / -1;
+      min-width: 0;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto auto;
+      gap: 6px;
+    }
+
+    .holyrics-rename-form input {
+      min-width: 0;
+      height: 42px;
+      border: 1px solid rgba(34,211,238,.38);
+      border-radius: 11px;
+      outline: 0;
+      background: rgba(0,0,0,.2);
+      color: var(--text);
+      padding: 0 10px;
+      font: inherit;
+    }
+
+    .holyrics-manager-actions {
+      display: flex;
+      align-items: stretch;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .holyrics-manager-empty {
+      margin: 16px 0;
+      color: rgba(255,255,255,.55);
+      font-size: .84rem;
+      text-align: center;
     }
 
     .holyrics-qr-support {
@@ -386,8 +539,8 @@
       grid-row: 1;
       padding: clamp(9px, 1.6vw, 16px);
       display: grid;
-      grid-template-rows: auto minmax(0, 1fr);
-      gap: 8px;
+      grid-template-rows: minmax(0, 1fr);
+      gap: 0;
     }
 
     body.lyrics-mode.holyrics-connected .holyrics-panel {
@@ -397,10 +550,6 @@
       border-radius: clamp(13px, 2vw, 20px);
       background: rgba(255,255,255,.025);
       box-shadow: inset 0 1px 0 rgba(255,255,255,.035);
-    }
-
-    body.lyrics-mode.holyrics-connected .holyrics-panel-head {
-      display: none;
     }
 
     body.lyrics-mode .pad-grid {
@@ -524,10 +673,6 @@
         flex: 1 1 100%;
       }
 
-      body.lyrics-mode .holyrics-panel {
-        grid-template-rows: auto minmax(0, 1fr);
-      }
-
       body.lyrics-mode.holyrics-connected .holyrics-panel {
         grid-template-rows: minmax(0, 1fr);
       }
@@ -553,5 +698,22 @@
       body.lyrics-mode .note-label,
       body.lyrics-mode .note.selected .note-label {
         font-size: .56rem;
+      }
+
+      .holyrics-connection-row {
+        grid-template-columns: minmax(0, 1fr);
+      }
+
+      .holyrics-profile-actions {
+        justify-content: flex-start;
+        padding-inline: 8px;
+      }
+
+      .holyrics-rename-form {
+        grid-template-columns: minmax(0, 1fr) auto;
+      }
+
+      .holyrics-rename-form input {
+        grid-column: 1 / -1;
       }
     }
