@@ -22,6 +22,8 @@ const FIT_SAFETY_PX = 1;
 const FONT_GROWTH_TOLERANCE_PX = 0.1;
 const DISCOVERY_HOST_TIMEOUT_MS = 2500;
 const RECONNECT_DISCOVERY_FAILURES = 2;
+const AUTO_RETRY_MIN_DELAY_MS = 30000;
+const AUTO_RETRY_MAX_DELAY_MS = 180000;
 
 const PROBE_TYPOGRAPHY_PROPERTIES = [
   "direction",
@@ -142,7 +144,8 @@ export function createHolyricsReturnController({
   requestPersistentStorage = () => {},
   confirmAction = message => globalThis.confirm(message),
   createClient = createHolyricsClient,
-  createScanner = createHolyricsQrScanner
+  createScanner = createHolyricsQrScanner,
+  discoverConnection = discoverHolyricsConnection
 }) {
   const client = createClient();
   let scanner = null;
@@ -167,6 +170,8 @@ export function createHolyricsReturnController({
   let discoveryController = null;
   let recoveringConnection = false;
   let consecutiveNetworkFailures = 0;
+  let autoRetryTimer = 0;
+  let autoRetryDelay = AUTO_RETRY_MIN_DELAY_MS;
   let fitFrame = 0;
   let resizeObserver = null;
   let lyricsMeasureProbe = null;
@@ -478,7 +483,24 @@ export function createHolyricsReturnController({
     refreshLayout();
   }
 
+  function cancelAutoRetry() {
+    window.clearTimeout(autoRetryTimer);
+    autoRetryTimer = 0;
+  }
+
+  function scheduleAutoRetry() {
+    if (!lyricsMode || managerOpen || !connections.connections.length) return;
+    cancelAutoRetry();
+    const delay = autoRetryDelay;
+    autoRetryDelay = Math.min(AUTO_RETRY_MAX_DELAY_MS, autoRetryDelay * 2);
+    autoRetryTimer = window.setTimeout(() => {
+      autoRetryTimer = 0;
+      if (lyricsMode && mode === "setup" && !managerOpen) void autoConnect();
+    }, delay);
+  }
+
   function beginConnectionAttempt() {
+    cancelAutoRetry();
     connectAttempt += 1;
     discoveryController?.abort();
     discoveryController = null;
@@ -534,6 +556,8 @@ export function createHolyricsReturnController({
 
   function finishConnection(config, connection, attempt) {
     if (attempt !== connectAttempt) return null;
+    cancelAutoRetry();
+    autoRetryDelay = AUTO_RETRY_MIN_DELAY_MS;
     const existing = connections.connections.find(profile => profile.token === config.token);
     const hosts = [...new Set([...(existing?.hosts || []), ...config.hosts, connection.host])];
     const updatedConnections = upsertHolyricsConnection(connections, { ...config, hosts }, {
@@ -601,7 +625,7 @@ export function createHolyricsReturnController({
         renderPresentation();
       }
       try {
-        const connection = await discoverHolyricsConnection({
+        const connection = await discoverConnection({
           hosts,
           excludedHosts: hosts,
           port: config.port,
@@ -643,13 +667,13 @@ export function createHolyricsReturnController({
         allowDiscovery: true
       });
     } catch (error) {
-      if (attempt === connectAttempt) showSetupError(error, "holyrics.errors.autoRecoveryFailed");
+      if (attempt === connectAttempt) showSetupError(error, "holyrics.errors.autoRecoveryFailed", true);
     } finally {
       recoveringConnection = false;
     }
   }
 
-  function showSetupError(error, fallbackKey = "") {
+  function showSetupError(error, fallbackKey = "", retryAutomatically = false) {
     client.disconnect();
     mode = "setup";
     connectionState = "idle";
@@ -659,6 +683,7 @@ export function createHolyricsReturnController({
     managerOpen = false;
     setSetupMessage(fallbackKey || ERROR_KEYS[error?.kind] || "holyrics.errors.network", true);
     render();
+    if (retryAutomatically) scheduleAutoRetry();
   }
 
   async function autoConnect() {
@@ -700,7 +725,7 @@ export function createHolyricsReturnController({
       }
     }
     if (attempt === connectAttempt) {
-      showSetupError(lastError, "holyrics.errors.noSavedConnectionResponded");
+      showSetupError(lastError, "holyrics.errors.noSavedConnectionResponded", true);
     }
   }
 
@@ -780,6 +805,7 @@ export function createHolyricsReturnController({
   }
 
   function showManualSetup() {
+    cancelAutoRetry();
     scanner?.cancel();
     mode = "setup";
     setupView = "manual";
@@ -790,6 +816,7 @@ export function createHolyricsReturnController({
   }
 
   function showQrSetup() {
+    cancelAutoRetry();
     scanner?.cancel();
     mode = "setup";
     setupView = "qr";
@@ -815,6 +842,7 @@ export function createHolyricsReturnController({
   }
 
   function openManager() {
+    cancelAutoRetry();
     if (recoveringConnection) {
       beginConnectionAttempt();
       client.disconnect();
@@ -883,6 +911,7 @@ export function createHolyricsReturnController({
   function setLyricsMode(enabled) {
     lyricsMode = Boolean(enabled);
     if (!lyricsMode) {
+      cancelAutoRetry();
       if (mode === "scanning") scanner?.cancel();
       if (mode === "connecting" || recoveringConnection) {
         beginConnectionAttempt();
