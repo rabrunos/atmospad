@@ -141,6 +141,7 @@ export function createHolyricsClient({
   let connectionState = "idle";
   let lastFingerprint = "";
   let handlers = {};
+  let connectGeneration = 0;
 
   if (!fetchImpl) throw new HolyricsClientError("fetch-unavailable");
 
@@ -148,6 +149,10 @@ export function createHolyricsClient({
     if (connectionState === nextState) return;
     connectionState = nextState;
     handlers.onConnectionChange?.(nextState);
+  }
+
+  function assertCurrent(generation) {
+    if (generation !== connectGeneration) throw new HolyricsClientError("canceled");
   }
 
   async function post(action, body, query = {}) {
@@ -203,23 +208,28 @@ export function createHolyricsClient({
     return payload;
   }
 
-  async function authenticateSession() {
+  async function authenticateSession(generation = connectGeneration) {
     const challenge = await post(AUTH_ACTION, {});
+    assertCurrent(generation);
     const nextSid = String(challenge?.data?.sid || "");
     const nextNonce = String(challenge?.data?.nonce || "");
     if (!nextSid || !nextNonce) throw new HolyricsClientError("invalid-response");
 
     const dtoken = await sha256(`${nextNonce}:0:${token}:auth`);
+    assertCurrent(generation);
     await post(AUTH_ACTION, {}, { sid: nextSid, rid: 0, dtoken });
+    assertCurrent(generation);
     sid = nextSid;
     nonce = nextNonce;
     rid = 0;
   }
 
-  async function requestCurrentPresentation(allowReauthentication = true) {
+  async function requestCurrentPresentation(allowReauthentication = true, generation = connectGeneration) {
+    assertCurrent(generation);
     const bodyText = JSON.stringify(CURRENT_PRESENTATION_BODY);
     const nextRid = rid + 1;
     const dtoken = await sha256(`${nonce}:${nextRid}:${token}:${bodyText}`);
+    assertCurrent(generation);
     rid = nextRid;
 
     try {
@@ -228,11 +238,12 @@ export function createHolyricsClient({
         rid: nextRid,
         dtoken
       });
+      assertCurrent(generation);
       return normalizePresentation(payload.data);
     } catch (error) {
       if (allowReauthentication && error?.kind === "authentication") {
-        await authenticateSession();
-        return requestCurrentPresentation(false);
+        await authenticateSession(generation);
+        return requestCurrentPresentation(false, generation);
       }
       throw error;
     }
@@ -253,15 +264,15 @@ export function createHolyricsClient({
 
   async function poll() {
     if (!running) return;
-
+    const generation = connectGeneration;
     try {
-      const presentation = await requestCurrentPresentation();
-      if (!running) return;
+      const presentation = await requestCurrentPresentation(true, generation);
+      if (!running || generation !== connectGeneration) return;
       setConnectionState("connected");
       emitPresentation(presentation);
       schedulePoll(pollInterval);
     } catch (error) {
-      if (!running || error?.kind === "canceled") return;
+      if (!running || generation !== connectGeneration || error?.kind === "canceled") return;
       lastFingerprint = "";
       setConnectionState("reconnecting");
       handlers.onTemporaryError?.(error);
@@ -271,6 +282,7 @@ export function createHolyricsClient({
 
   async function connect(config, nextHandlers = {}) {
     disconnect();
+    const generation = connectGeneration;
     handlers = nextHandlers;
 
     try {
@@ -279,20 +291,24 @@ export function createHolyricsClient({
       token = String(config.token || "");
       if (!token) throw new HolyricsClientError("missing-token");
       baseUrl = `http://${host}:${port}`;
-      await authenticateSession();
-      const initialPresentation = await requestCurrentPresentation();
+      await authenticateSession(generation);
+      assertCurrent(generation);
+      const initialPresentation = await requestCurrentPresentation(true, generation);
+      assertCurrent(generation);
       running = true;
       setConnectionState("connected");
       emitPresentation(initialPresentation);
       schedulePoll(pollInterval);
       return { host, port };
     } catch (error) {
-      disconnect();
+      // A stale attempt may finish after a new one has started. Never tear down the new session.
+      if (generation === connectGeneration) disconnect();
       throw error;
     }
   }
 
   function disconnect() {
+    connectGeneration += 1;
     running = false;
     clearTimeout(pollTimer);
     pollTimer = 0;

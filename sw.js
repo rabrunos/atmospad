@@ -1,7 +1,7 @@
 "use strict";
 
-// Keep the existing release cache name; refresh the intrinsic Lyrics measurement assets on install.
-const CACHE_NAME = "atmospad-static-v0.7.6";
+// Refresh cached Holyrics discovery modules without changing the app release version.
+const CACHE_NAME = "atmospad-static-v0.7.6-holyrics-dhcp-recovery";
 
 const STATIC_ASSETS = [
   "./",
@@ -31,6 +31,7 @@ const STATIC_ASSETS = [
   "./src/i18n/translations/en.js",
   "./src/i18n/translations/pt-BR.js",
   "./src/holyrics/holyrics-api-qr.js",
+  "./src/holyrics/holyrics-discovery.js",
   "./src/holyrics/holyrics-client.js",
   "./src/input/events.js",
   "./src/input/gestures.js",

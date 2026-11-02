@@ -1,4 +1,5 @@
 import { createHolyricsQrScanner } from "../browser/holyrics-qr-scanner.js";
+import { discoverHolyricsConnection } from "../holyrics/holyrics-discovery.js";
 import { MAX_LYRICS_FONT_STEP, MIN_LYRICS_FONT_STEP } from "../config/defaults.js";
 import {
   loadHolyricsConnections,
@@ -20,6 +21,7 @@ const MAX_MEASURED_FONT_PX = 512;
 const FIT_SAFETY_PX = 1;
 const FONT_GROWTH_TOLERANCE_PX = 0.1;
 const DISCOVERY_HOST_TIMEOUT_MS = 2500;
+const RECONNECT_DISCOVERY_FAILURES = 2;
 
 const PROBE_TYPOGRAPHY_PROPERTIES = [
   "direction",
@@ -162,6 +164,9 @@ export function createHolyricsReturnController({
   let qrSupportResolved = false;
   let qrSupportReason = "";
   let connectAttempt = 0;
+  let discoveryController = null;
+  let recoveringConnection = false;
+  let consecutiveNetworkFailures = 0;
   let fitFrame = 0;
   let resizeObserver = null;
   let lyricsMeasureProbe = null;
@@ -332,19 +337,21 @@ export function createHolyricsReturnController({
   }
 
   function renderConnectionState() {
-    const reconnecting = connectionState === "reconnecting";
+    const reconnecting = connectionState === "reconnecting" || connectionState === "discovering";
     const storageWarning = connectionState === "storage-warning";
     dom.holyricsConnectionStatus.textContent = t(storageWarning
       ? "holyrics.errors.connectionStorage"
-      : reconnecting
-        ? "holyrics.reconnecting"
-        : "holyrics.connected");
+      : connectionState === "discovering"
+        ? "holyrics.discoveringLocalNetwork"
+        : reconnecting
+          ? "holyrics.reconnecting"
+          : "holyrics.connected");
     dom.holyricsConnectionStatus.classList.toggle("reconnecting", reconnecting);
     dom.holyricsConnectionStatus.classList.toggle("storage-warning", storageWarning);
   }
 
   function renderPresentation() {
-    const connectionLost = connectionState === "reconnecting";
+    const connectionLost = connectionState === "reconnecting" || connectionState === "discovering";
     const hasText = !connectionLost && presentation && !presentation.empty;
     const hasNextLine = hasText && Boolean(presentation.nextLine);
     dom.holyricsPresentationName.textContent = connectionLost ? "" : presentation?.name || "";
@@ -471,9 +478,17 @@ export function createHolyricsReturnController({
     refreshLayout();
   }
 
+  function beginConnectionAttempt() {
+    connectAttempt += 1;
+    discoveryController?.abort();
+    discoveryController = null;
+    return connectAttempt;
+  }
+
   function handlers() {
     return {
       onConnectionChange(nextState) {
+        if (nextState === "connected") consecutiveNetworkFailures = 0;
         connectionState = nextState;
         renderConnectionState();
         renderPresentation();
@@ -481,6 +496,18 @@ export function createHolyricsReturnController({
       onPresentation(nextPresentation) {
         presentation = nextPresentation;
         renderPresentation();
+      },
+      onTemporaryError(error) {
+        if (!["network", "timeout", "http", "invalid-response"].includes(error?.kind)) {
+          consecutiveNetworkFailures = 0;
+          return;
+        }
+        consecutiveNetworkFailures += 1;
+        if (consecutiveNetworkFailures >= RECONNECT_DISCOVERY_FAILURES
+          && lyricsMode && mode === "connected" && !managerOpen && !recoveringConnection
+          && activeConnectionId) {
+          void recoverActiveConnection();
+        }
       }
     };
   }
@@ -505,51 +532,121 @@ export function createHolyricsReturnController({
     }
   }
 
+  function finishConnection(config, connection, attempt) {
+    if (attempt !== connectAttempt) return null;
+    const existing = connections.connections.find(profile => profile.token === config.token);
+    const hosts = [...new Set([...(existing?.hosts || []), ...config.hosts, connection.host])];
+    const updatedConnections = upsertHolyricsConnection(connections, { ...config, hosts }, {
+      successfulHost: connection.host,
+      successfulAt: Date.now()
+    });
+    let storageWarning = false;
+    try {
+      connections = saveHolyricsConnections(updatedConnections);
+      Promise.resolve(requestPersistentStorage()).catch(() => {});
+    } catch {
+      connections = updatedConnections;
+      storageWarning = true;
+    }
+    const activeProfile = connections.connections.find(profile => profile.token === config.token);
+    activeConnectionId = activeProfile?.id || "";
+    dom.holyricsHost.value = connection.host;
+    dom.holyricsPort.value = String(connection.port);
+    dom.holyricsToken.value = "";
+    mode = "connected";
+    managerOpen = false;
+    renamingConnectionId = "";
+    consecutiveNetworkFailures = 0;
+    connectionState = storageWarning ? "storage-warning" : "connected";
+    setSetupMessage();
+    setManagerMessage();
+    render();
+    return activeProfile;
+  }
+
   async function connectConfiguration(config, {
-    attempt = ++connectAttempt,
-    discoveryTimeout = 0
+    attempt = beginConnectionAttempt(),
+    discoveryTimeout = 0,
+    allowDiscovery = false,
+    skipKnownHosts = false
   } = {}) {
     let lastError = null;
     const hosts = orderHolyricsHosts(config.hosts, config.lastSuccessfulHost);
-    for (const host of hosts) {
-      if (attempt !== connectAttempt) return null;
-      try {
-        const connection = await connectHost(config, host, attempt, discoveryTimeout);
-        if (attempt !== connectAttempt) {
-          client.disconnect();
-          return null;
-        }
-
-        const updatedConnections = upsertHolyricsConnection(connections, config, {
-          successfulHost: connection.host,
-          successfulAt: Date.now()
-        });
-        let storageWarning = false;
+    if (!skipKnownHosts) {
+      for (const host of hosts) {
+        if (attempt !== connectAttempt) return null;
         try {
-          connections = saveHolyricsConnections(updatedConnections);
-          Promise.resolve(requestPersistentStorage()).catch(() => {});
-        } catch {
-          connections = updatedConnections;
-          storageWarning = true;
+          const connection = await connectHost(config, host, attempt, discoveryTimeout);
+          return finishConnection(config, connection, attempt);
+        } catch (error) {
+          lastError = error;
         }
-        const activeProfile = connections.connections.find(profile => profile.token === config.token);
-        activeConnectionId = activeProfile?.id || "";
-        dom.holyricsHost.value = connection.host;
-        dom.holyricsPort.value = String(connection.port);
-        dom.holyricsToken.value = "";
-        mode = "connected";
-        managerOpen = false;
-        renamingConnectionId = "";
-        connectionState = storageWarning ? "storage-warning" : "connected";
-        setSetupMessage();
-        setManagerMessage();
-        render();
-        return activeProfile;
-      } catch (error) {
-        lastError = error;
       }
     }
+
+    if (allowDiscovery && attempt === connectAttempt) {
+      const controller = new AbortController();
+      discoveryController = controller;
+      if (mode === "connecting") {
+        if (managerOpen) {
+          setManagerMessage("holyrics.discoveringLocalNetwork");
+          renderManager();
+        } else {
+          setSetupMessage("holyrics.discoveringLocalNetwork");
+          renderSetupMessage();
+        }
+      } else if (mode === "connected") {
+        connectionState = "discovering";
+        renderConnectionState();
+        renderPresentation();
+      }
+      try {
+        const connection = await discoverHolyricsConnection({
+          hosts,
+          excludedHosts: hosts,
+          port: config.port,
+          signal: controller.signal,
+          verifyHost: async host => {
+            if (attempt !== connectAttempt || controller.signal.aborted) return null;
+            try {
+              return await connectHost(config, host, attempt, DISCOVERY_HOST_TIMEOUT_MS);
+            } catch (error) {
+              lastError = error;
+              return null;
+            }
+          }
+        });
+        if (attempt !== connectAttempt || controller.signal.aborted) return null;
+        if (connection) return finishConnection(config, connection, attempt);
+      } finally {
+        if (discoveryController === controller) discoveryController = null;
+      }
+    }
+    if (attempt !== connectAttempt) return null;
     throw lastError || createTimeoutError();
+  }
+
+  async function recoverActiveConnection() {
+    if (recoveringConnection || mode !== "connected" || !lyricsMode || managerOpen) return;
+    const profile = connections.connections.find(item => item.id === activeConnectionId);
+    if (!profile) return;
+    recoveringConnection = true;
+    const attempt = beginConnectionAttempt();
+    client.disconnect();
+    connectionState = "reconnecting";
+    renderConnectionState();
+    renderPresentation();
+    try {
+      await connectConfiguration(profile, {
+        attempt,
+        discoveryTimeout: DISCOVERY_HOST_TIMEOUT_MS,
+        allowDiscovery: true
+      });
+    } catch (error) {
+      if (attempt === connectAttempt) showSetupError(error, "holyrics.errors.autoRecoveryFailed");
+    } finally {
+      recoveringConnection = false;
+    }
   }
 
   function showSetupError(error, fallbackKey = "") {
@@ -567,25 +664,44 @@ export function createHolyricsReturnController({
   async function autoConnect() {
     const profiles = orderHolyricsConnections(connections);
     if (!profiles.length || mode !== "setup") return;
-    const attempt = ++connectAttempt;
+    const attempt = beginConnectionAttempt();
     mode = "connecting";
     setupView = "qr";
     setSetupMessage("holyrics.connectingSavedConnections");
     render();
     let lastError = null;
+
+    // Try every saved address first; do not hold up a working profile to scan another LAN.
     for (const profile of profiles) {
       if (attempt !== connectAttempt) return;
       try {
-        await connectConfiguration(profile, {
+        const connected = await connectConfiguration(profile, {
           attempt,
           discoveryTimeout: DISCOVERY_HOST_TIMEOUT_MS
         });
-        return;
+        if (connected) return;
       } catch (error) {
         lastError = error;
       }
     }
-    showSetupError(lastError, "holyrics.errors.noSavedConnectionResponded");
+
+    // Only after known candidates fail, discover within each saved profile's private /24.
+    for (const profile of profiles) {
+      if (attempt !== connectAttempt) return;
+      try {
+        const connected = await connectConfiguration(profile, {
+          attempt,
+          allowDiscovery: true,
+          skipKnownHosts: true
+        });
+        if (connected) return;
+      } catch (error) {
+        lastError = error;
+      }
+    }
+    if (attempt === connectAttempt) {
+      showSetupError(lastError, "holyrics.errors.noSavedConnectionResponded");
+    }
   }
 
   async function startQrScan() {
@@ -640,7 +756,7 @@ export function createHolyricsReturnController({
   async function connectSavedProfile(id) {
     const profile = connections.connections.find(item => item.id === id);
     if (!profile || mode === "connecting") return;
-    const attempt = ++connectAttempt;
+    const attempt = beginConnectionAttempt();
     mode = "connecting";
     connectionState = "idle";
     activeConnectionId = "";
@@ -648,8 +764,13 @@ export function createHolyricsReturnController({
     setManagerMessage("holyrics.connectingSavedConnection");
     render();
     try {
-      await connectConfiguration(profile, { attempt });
+      await connectConfiguration(profile, {
+        attempt,
+        discoveryTimeout: DISCOVERY_HOST_TIMEOUT_MS,
+        allowDiscovery: true
+      });
     } catch (error) {
+      if (attempt !== connectAttempt) return;
       client.disconnect();
       mode = "setup";
       managerOpen = true;
@@ -678,7 +799,7 @@ export function createHolyricsReturnController({
   }
 
   function beginAddConnection(view) {
-    connectAttempt += 1;
+    beginConnectionAttempt();
     scanner?.cancel();
     client.disconnect();
     mode = "setup";
@@ -694,6 +815,14 @@ export function createHolyricsReturnController({
   }
 
   function openManager() {
+    if (recoveringConnection) {
+      beginConnectionAttempt();
+      client.disconnect();
+      mode = "setup";
+      connectionState = "idle";
+      activeConnectionId = "";
+      presentation = null;
+    }
     managerOpen = true;
     renamingConnectionId = "";
     setManagerMessage();
@@ -728,7 +857,7 @@ export function createHolyricsReturnController({
       renamingConnectionId = "";
       setManagerMessage();
       if (id === activeConnectionId) {
-        connectAttempt += 1;
+        beginConnectionAttempt();
         client.disconnect();
         activeConnectionId = "";
         connectionState = "idle";
@@ -755,11 +884,33 @@ export function createHolyricsReturnController({
     lyricsMode = Boolean(enabled);
     if (!lyricsMode) {
       if (mode === "scanning") scanner?.cancel();
+      if (mode === "connecting" || recoveringConnection) {
+        beginConnectionAttempt();
+        client.disconnect();
+        mode = "setup";
+        connectionState = "idle";
+        activeConnectionId = "";
+        presentation = null;
+        setSetupMessage();
+      }
       managerOpen = false;
       renamingConnectionId = "";
     }
     render();
-    if (lyricsMode && mode === "setup" && connections.connections.length) autoConnect();
+    if (lyricsMode && mode === "setup" && connections.connections.length) {
+      void autoConnect();
+    } else if (lyricsMode && mode === "connected" && connectionState === "reconnecting") {
+      void recoverActiveConnection();
+    }
+  }
+
+  function handleNetworkOnline() {
+    if (!lyricsMode || managerOpen) return;
+    if (mode === "setup" && connections.connections.length) {
+      void autoConnect();
+    } else if (mode === "connected" && connectionState === "reconnecting") {
+      void recoverActiveConnection();
+    }
   }
 
   async function resolveQrSupport() {
@@ -792,6 +943,7 @@ export function createHolyricsReturnController({
     }
     window.addEventListener("resize", scheduleLyricsFit);
     window.addEventListener("orientationchange", scheduleLyricsFit);
+    window.addEventListener("online", handleNetworkOnline);
     Promise.resolve(document.fonts?.ready)
       .then(() => lyricsMeasureProbe && scheduleLyricsFit())
       .catch(() => {});
@@ -825,7 +977,7 @@ export function createHolyricsReturnController({
   }
 
   function destroy() {
-    connectAttempt += 1;
+    beginConnectionAttempt();
     if (fitFrame) cancelAnimationFrame(fitFrame);
     fitFrame = 0;
     resizeObserver?.disconnect();
@@ -834,6 +986,7 @@ export function createHolyricsReturnController({
     lyricsMeasureProbe = null;
     window.removeEventListener("resize", scheduleLyricsFit);
     window.removeEventListener("orientationchange", scheduleLyricsFit);
+    window.removeEventListener("online", handleNetworkOnline);
     scanner?.destroy();
     client.disconnect();
   }
